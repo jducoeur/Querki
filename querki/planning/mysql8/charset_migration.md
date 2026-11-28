@@ -38,18 +38,36 @@ The charset is set in **three** places, and existing data doesn't move on its ow
    needs `ALTER TABLE … CONVERT TO CHARACTER SET utf8mb4` per table: a handful of System tables, plus
    potentially many `s<oid>`/`c<oid>`/`uv<oid>`/`note<oid>` tables in the User DB. An RDS engine upgrade
    does **not** do this for you.
+   - **Scale, as measured by the pre-upgrade checks:** test has dozens of affected tables, but **prod
+     has thousands** (e.g. `querki_user_prod_db.uv9v5kfrx`). Plan the prod migration as a scripted batch
+     job, perhaps in chunks, not a hand-run list. Many of those tables are legacy (old-style Spaces and
+     their `_Backup<n>` copies), so check first whether they're still needed at all. Dropping dead
+     tables could shrink the job considerably.
 
 ## Scope checklist (when this project runs)
 
 - [ ] `all.sql`: change System-table DDL to `utf8mb4` (and consider fixing the historical numbered
       `.sql` files for consistency, though they don't execute).
 - [ ] The four app-code DDLs above: `DEFAULT CHARSET=utf8` → `DEFAULT CHARSET=utf8mb4`.
-- [ ] **Server-level settings on RDS:** the 8.0 parameter groups deliberately pin
-      `character_set_server=utf8` and `collation_server=utf8_bin`, carried over from RDS's 5.7 default
-      group, so the upgrade doesn't change them. This project should move them to `utf8mb4` and a
+- [ ] **Server-level settings on RDS:** the 8.0/8.4 parameter groups set
+      `character_set_server=utf8` (`utf8mb3`) and `collation_server=utf8_bin` (`utf8mb3_bin`) in both
+      environments, the intended configuration. This project should move them to `utf8mb4` and a
       matching `utf8mb4` collation, and decide whether to keep binary (`_bin`) comparison semantics.
       Also change each schema's default charset (`ALTER DATABASE … CHARACTER SET utf8mb4`), since the
       pre-upgrade check showed `querkisystem`/`querkiuser` default to `utf8`.
+- [x] **Possible `latin1` tables on prod.** *Checked 2026-11-22: none. All prod schemas and tables are
+      `utf8`.* From its forced 5.6 → 5.7 upgrade until the MySQL 8 upgrade,
+      prod's server default was accidentally `latin1` / `latin1_swedish_ci`; the upgrade restores `utf8`.
+      Querki's DDL always sets `DEFAULT CHARSET=utf8`, so there probably aren't any `latin1` tables.
+      Anything created *without* an explicit charset during those years would be one, though, and the
+      upgrade checker only reports `utf8mb3`. Check prod's schemas and tables:
+      ```sql
+      SELECT schema_name, default_character_set_name, default_collation_name
+        FROM information_schema.schemata WHERE schema_name LIKE 'querki%';
+      SELECT table_schema, COUNT(*) FROM information_schema.tables
+       WHERE table_schema LIKE 'querki%' AND table_collation LIKE 'latin1%' GROUP BY table_schema;
+      ```
+      Any `latin1` tables need different conversion handling from `utf8mb3` ones.
 - [ ] **H2 compatibility check (confirmed needed):** `scenario.conf`, the environment the mid tests
       (`sbt ftst`) run in, points both `db.system` and `db.user` at in-memory H2
       (`jdbc:h2:mem:…;MODE=MYSQL`). So these `CREATE TABLE`s *do* run through H2 in tests (evolution

@@ -8,6 +8,10 @@ are relative to `querki/`.
 
 - **Production and test** run on AWS (RDS). The server already bundles Connector/J **8.0.33**
   (see `build.sbt`).
+  - **Test: upgraded to MySQL 8.4** (8.0 on 2026-11-01, 8.4 on 2026-11-21). The app works.
+  - **Prod: upgraded to MySQL 8.4** (8.0 and 8.4 both on 2026-11-28). Core smoketests pass; cleanup
+    is pending. The step-by-step runbook, with both environments' results, is
+    [`aws_mysql_update.md`](aws_mysql_update.md).
 - **Local development** does *not* run on AWS, and is where driver/DB issues surface first.
 
 ## Upgrade sequencing: code-first is viable (no big-bang required)
