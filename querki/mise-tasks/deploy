@@ -110,4 +110,5 @@ info "$envname: status=$final_status version=$final_label health=$health ($healt
 [[ "$final_status" == "Ready" ]] || die "$envname hasn't settled yet; check 'mise run status' shortly"
 [[ "$final_label" == "$label" ]] || die "$envname is running $final_label, not $label -- the deployment failed or was rolled back"
 [[ "$health" != "Red" ]] || die "$envname is running $label but health is Red"
-info "Deployed $label to $envname: http://$(eb_env_field "$envname" CNAME)"
+check_served_version "$(public_url_for "$target")" "$v"
+info "Deployed $label to $envname: $(public_url_for "$target")"

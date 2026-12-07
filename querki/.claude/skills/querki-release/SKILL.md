@@ -33,18 +33,30 @@ If the user doesn't say which level, propose one from what changed since the las
    - *Test build of work in progress:* make sure `appV` is a SNAPSHOT (bump if it's still the last release).
    - *Real release:* `appV` must be the final number (`bump release`, or `bump <level>` then `bump release`). The
      release number must not already exist in ECR; `push` refuses to overwrite a release tag.
-3. **Test:** `sbt -batch utst` (in the background; it takes a while). If tests fail, stop and report the failures
-   rather than releasing. Run `sbt -batch ftst` too if the user asks, or if the change touches persistence,
-   security or the API layer, ask whether they want it.
+3. **Test:** `mise run utst`, in the background (it takes a while). It prints only a summary and exits non-zero on
+   failure; the full log is in `target/test-logs/utst.log`. If it fails, stop and report the failures rather than
+   releasing. Run `mise run ftst` too if the user asks, or if the change touches persistence, security or the API
+   layer, ask whether they want it. Don't start the build until the tests have passed.
 4. **Build:** `mise run image`, in the background.
 5. **Smoke-test locally** (recommended, ask whether to skip): follow the querki-local skill's start / check / stop.
+   `start` itself fails if the local landing page doesn't report the expected version.
 6. **Push:** `mise run push`. This uploads the full image and can take several minutes; run it in the background.
-7. **Deploy:** `mise run deploy test`. It registers the version in the `querki-test` Beanstalk app, updates
-   `Querki-test-env`, waits for it, prints any WARN/ERROR events, and fails if the environment isn't running the
-   new version afterwards. SNAPSHOT deployments get a timestamped Beanstalk label (`X-SNAPSHOT-yyyymmdd-hhmmss`).
-   Add `--dry-run` first if anything looks unusual.
-8. **Check it:** open `http://querki-test.us-east-1.elasticbeanstalk.com/` in the built-in browser and confirm
-   Querki loads. Report the final `mise run status`.
+7. **Deploy:** `mise run deploy test`, in the background. It registers the version in the `querki-test` Beanstalk
+   app, updates `Querki-test-env`, waits for it, prints any WARN/ERROR events, and fails if the environment isn't
+   running the new version afterwards. Then it fetches `https://test.querki.net/` and fails unless the landing
+   page's footer reports the new version (`v3.0.1.0-SNAPSHOT`, not the timestamped Beanstalk label).
+   SNAPSHOT deployments get a timestamped Beanstalk label (`X-SNAPSHOT-yyyymmdd-hhmmss`). Add `--dry-run` first if
+   anything looks unusual.
+8. **Check it:** open `https://test.querki.net/` (the Route53 name for Test; don't use the raw
+   `*.elasticbeanstalk.com` CNAME) in the built-in browser. Confirm that Querki loads and that the footer shows
+   the version you deployed (`mise run check-version test` checks the same thing from the command line). Report
+   the final `mise run status`.
+
+## Running commands
+
+Run each step as a single plain `mise run …` command: no pipes, `&&` chains, redirects or `sbt` invoked
+directly. Those match the user's allow-list; compound commands trigger permission prompts. If something isn't
+covered by a task, say so rather than improvising a shell pipeline. A task is better than a workaround.
 
 ## Rules
 
@@ -52,6 +64,6 @@ If the user doesn't say which level, propose one from what changed since the las
   (normally just `build.sbt`), so they can commit (`Release X` is their usual message).
 - Never deploy to Prod from this skill; that's querki-prod.
 - Health `Yellow`/`Warning` on Test has been seen before without anything being broken. Report it, but it isn't by
-  itself a failure. `Red`, or the version not changing, is.
+  itself a failure. `Red`, the version not changing, or the landing page reporting the wrong version, is.
 - If a step fails, report the output and stop. Don't retry deploys in a loop or start editing the deploy scripts
   unasked.

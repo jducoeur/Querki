@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Check which version Querki reports in the landing-page footer (local, test or prod)"
+#USAGE arg "<where>" help="local, test or prod"
+#USAGE arg "[version]" help="Expected version; defaults to appV in build.sbt"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+check_served_version "$(public_url_for "$usage_where")" "${usage_version:-$(current_version)}" 1

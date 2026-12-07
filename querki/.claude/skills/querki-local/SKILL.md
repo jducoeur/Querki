@@ -23,9 +23,10 @@ version from `appV` in `build.sbt`; never pass a version unless the user asks fo
    - If `appV` is a release (no `-SNAPSHOT`) and the user is working on a new change, point out that they probably
      want `mise run bump <level>` first, so the local image doesn't overwrite the released version's tag.
 4. **Start it:** `mise run start`. This runs the container detached as `querki-local` and waits (default 300s)
-   until `http://localhost:9000/` answers. If it fails, it prints the tail of the log; read
-   `mise run logs -n 500` for more before diagnosing.
-5. **Kick the tires:** at minimum, confirm the login page loads. If the change is user-visible, use the built-in
+   until `http://localhost:9000/` answers, then checks that the landing page's footer reports the expected
+   version (catching a stale image). If it fails, it prints the tail of the log; read `mise run logs -n 500` for
+   more before diagnosing.
+5. **Kick the tires:** at minimum, confirm the login page loads and its footer shows the version you built. If the change is user-visible, use the built-in
    browser at `http://localhost:9000` to look at the affected page. Logging in needs the user's local admin
    password: ask the user to sign in in the browser pane, never type a password yourself.
    Check `mise run logs` for `ERROR` lines or stack traces after exercising the change.
@@ -33,6 +34,9 @@ version from `appV` in `build.sbt`; never pass a version unless the user asks fo
    running; it's cheap and slow to restart.
 
 ## Notes
+
+- Run each step as a single plain `mise run …` command (no pipes, `&&` chains or redirects), so it matches the
+  user's allow-list. `mise run utst` / `mise run ftst` run the tests that way.
 
 - `mise run run [version]` is the foreground equivalent of `start`, for the user at a terminal. Don't use it
   yourself, because it blocks.

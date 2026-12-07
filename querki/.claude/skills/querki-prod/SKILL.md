@@ -22,8 +22,13 @@ changes.
 4. Dry-run first: `mise run promote --dry-run`.
 5. `mise run promote --yes`. (`--yes` skips the script's terminal prompt, which you can't answer; the user's
    chat confirmation replaces it.) Run it in the background; it waits for Beanstalk to finish.
-6. Confirm the result: `mise run status`, then open `https://querki.net/` in the built-in browser and check that
-   it loads. Report the outcome plainly, including any WARN/ERROR events the deploy printed.
+6. Confirm the result. The deploy itself fails unless `https://querki.net/` reports the promoted version in its
+   landing-page footer. Then run `mise run status`, open `https://querki.net/` in the built-in browser, and check
+   that it loads and that the footer shows the promoted version. Report the outcome plainly, including any
+   WARN/ERROR events the deploy printed.
+
+Run each step as a single plain `mise run …` command (no pipes, chains or redirects), so it matches the user's
+allow-list.
 
 ## Roll back
 

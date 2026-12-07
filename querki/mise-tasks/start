@@ -34,6 +34,7 @@ while ((SECONDS < deadline)); do
   fi
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:9000/ || true)
   if [[ "$code" =~ ^[23] ]]; then
+    check_served_version "$(public_url_for local)" "$v" 1
     info "Querki $v is up at http://localhost:9000 (HTTP $code). Logs: 'mise run logs'; stop: 'mise run stop'"
     exit 0
   fi

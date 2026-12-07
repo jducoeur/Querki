@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Run the server unit tests (sbt utst); full log in target/test-logs/utst.log, summary on stdout"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+run_sbt_tests utst

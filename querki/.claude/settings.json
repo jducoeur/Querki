@@ -12,7 +12,20 @@
       "Bash(sbt -batch ftst*)",
       "Bash(sbt -batch testOnly *)",
       "Bash(sbt -batch scalafmtAll*)",
-      "Bash(sbt -batch scalafmtCheckAll*)"
+      "Bash(sbt -batch scalafmtCheckAll*)",
+      "Bash(mise run status*)",
+      "Bash(mise run version*)",
+      "Bash(mise run bump*)",
+      "Bash(mise run image*)",
+      "Bash(mise run start*)",
+      "Bash(mise run stop*)",
+      "Bash(mise run logs*)",
+      "Bash(mise run local-up*)",
+      "Bash(mise run push*)",
+      "Bash(mise run deploy test*)",
+      "Bash(mise run utst*)",
+      "Bash(mise run ftst*)",
+      "Bash(mise run check-version*)"
     ],
     "ask": [
       "Bash(docker compose down*)",

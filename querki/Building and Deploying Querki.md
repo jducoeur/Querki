@@ -13,12 +13,12 @@ Querki versions are `epoch.major.minor.patch`. Work in progress is `X-SNAPSHOT`.
 
 ### Releasing to Test
 
-* `mr bump ...` as appropriate, then `sbt -batch utst` (and `ftst` if warranted).
+* `mr bump ...` as appropriate, then `mr utst` (and `mr ftst` if warranted). These print a summary; the full logs are in `target/test-logs/`.
 * `mr image`: build `querkiserver:<appV>` into the local Docker (`sbt Docker/publishLocal`).
 * Kick the tires locally (see "Running Querki Locally").
 * `mr push`: log into ECR, tag and push. It refuses to overwrite a release tag that's already in ECR (use `--force` if you really mean it); SNAPSHOT tags get overwritten freely.
-* `mr deploy test`: put a Dockerrun bundle in the Beanstalk S3 bucket, register it as a version in the `querki-test` application, update `Querki-test-env`, wait for it to settle, and report events and health. SNAPSHOTs get a timestamped version label (`X-SNAPSHOT-yyyymmdd-hhmmss`), since the same SNAPSHOT gets deployed repeatedly.
-* Kick the tires on Test.
+* `mr deploy test`: put a Dockerrun bundle in the Beanstalk S3 bucket, register it as a version in the `querki-test` application, update `Querki-test-env`, wait for it to settle, and report events and health. Finally it checks that https://test.querki.net/ reports the new version in its landing-page footer. SNAPSHOTs get a timestamped version label (`X-SNAPSHOT-yyyymmdd-hhmmss`), since the same SNAPSHOT gets deployed repeatedly.
+* Kick the tires on Test, at https://test.querki.net/.
 
 ### Releasing to Prod
 
@@ -28,6 +28,7 @@ Querki versions are `epoch.major.minor.patch`. Work in progress is `X-SNAPSHOT`.
 ### Other tasks
 
 * `mr status`: the current `appV`, the local Querki container, and the version and health of Test and Prod.
+* `mr check-version <local|test|prod> [version]`: check the version the landing page's footer reports (defaults to expecting `appV`). Versions before 3.0.1.0 don't report one.
 * `--dry-run` on `deploy` and `promote` shows what would change in AWS without changing it.
 * `mr awslogin`: just log Docker into ECR (`push` does this itself).
 

@@ -40,7 +40,7 @@ All from `./querki/`:
 - `sbt "testOnly querki.foo.BarSpec -- -z \"some text\""` — run tests whose name contains substring.
 - `sbt scalafmtAll` / `sbt scalafmtCheckAll` — format or check formatting. `.scalafmt.conf` pins `version = 2.7.5`, `maxColumn = 120`, sorted imports, and `-Xfatal-warnings` is on in `build.sbt` so warnings break the build.
 - `sbt docker:stage` / `sbt docker:publishLocal` — package the server into a Docker image (port 9000).
-- **Build / run locally / release / deploy go through mise tasks** (`querki/mise-tasks/`, documented in `Building and Deploying Querki.md` and `Running Querki Locally.md`): `mise run image | start | stop | logs | status | bump | push | deploy test | promote`. The skills `querki-local`, `querki-release` and `querki-prod` (in `querki/.claude/skills/`) drive them. Prefer these over hand-written `docker`/`aws` commands.
+- **Build / run locally / release / deploy go through mise tasks** (`querki/mise-tasks/`, documented in `Building and Deploying Querki.md` and `Running Querki Locally.md`): `mise run utst | ftst | image | start | stop | logs | status | check-version | bump | push | deploy test | promote`. Run them as single plain commands (no pipes/chains/redirects) so they match the allow-list. The skills `querki-local`, `querki-release` and `querki-prod` (in `querki/.claude/skills/`) drive them. Prefer these over hand-written `docker`/`aws` commands.
 - `sbt dist` — standard Play distribution tarball.
 
 `Global / onLoad` automatically `project querkiServer`s on sbt startup. `Test / parallelExecution := false` is set globally; don't change this lightly — tests share Ecologies and singletons.

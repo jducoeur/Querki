@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Run the slow functional / mid tests (sbt ftst); full log in target/test-logs/ftst.log, summary on stdout"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+run_sbt_tests ftst
