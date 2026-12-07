@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Show the current version, the local Querki container, and the test/prod environments"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+echo "build.sbt appV: $(current_version)"
+if docker info >/dev/null 2>&1; then
+  if docker inspect "$QUERKI_LOCAL_CONTAINER" >/dev/null 2>&1; then
+    local_state=$(docker inspect -f '{{.Config.Image}} ({{.State.Status}})' "$QUERKI_LOCAL_CONTAINER")
+  else
+    local_state="not running"
+  fi
+  echo "Local Querki:   $local_state"
+else
+  echo "Local Querki:   (Docker isn't running)"
+fi
+echo
+aws_q elasticbeanstalk describe-environments --environment-names "$(eb_env_for test)" "$(eb_env_for prod)" \
+  --query 'Environments[].{Env:EnvironmentName,Version:VersionLabel,Status:Status,Health:Health,HealthStatus:HealthStatus,Updated:DateUpdated}' \
+  --output table

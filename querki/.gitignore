@@ -23,5 +23,7 @@ localsecrets.conf
 aws_creds
 /localsecrets.cass3.conf
 /localsecrets.cass4.conf
-/.claude
+/.claude/settings.local.json
+/.claude/worktrees
+.DS_Store
 /global-bundle.pem

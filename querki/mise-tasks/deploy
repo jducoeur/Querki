@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+#MISE description="Deploy a version (already pushed to ECR) to the test or prod Beanstalk environment"
+#USAGE arg "<env>" help="test or prod"
+#USAGE arg "[version]" help="Full version to deploy; defaults to appV in build.sbt. An older release here is a rollback"
+#USAGE flag "--yes" help="Skip the interactive confirmation for prod"
+#USAGE flag "--dry-run" help="Show what would happen, without changing anything in AWS"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+target="${usage_env}"
+app=$(eb_app_for "$target")
+envname=$(eb_env_for "$target")
+v="${usage_version:-$(current_version)}"
+validate_version "$v"
+dry_run="${usage_dry_run:-false}"
+
+# Runs a command that changes AWS state, or just prints it in --dry-run mode.
+mutate() {
+  if [[ "$dry_run" == "true" ]]; then
+    echo "[dry-run] $*" >&2
+  else
+    "$@"
+  fi
+}
+
+if [[ "$target" == "prod" ]] && is_snapshot "$v"; then
+  die "$v is a SNAPSHOT; those only go to test. Finalize it ('mise run bump release'), build, push and test it first"
+fi
+
+ecr_has_tag "$v" || die "ECR has no image tagged $v -- run 'mise run push' first"
+
+status=$(eb_env_field "$envname" Status)
+[[ "$status" == "Ready" ]] || die "$envname is '$status', not Ready; wait for it to settle (mise run status)"
+current_label=$(eb_env_field "$envname" VersionLabel)
+
+# Beanstalk version labels must be unique within an application. A release's label is its version,
+# so redeploying or rolling back reuses it. A SNAPSHOT gets a timestamped label per deployment, since the
+# same SNAPSHOT tag gets rebuilt and pushed repeatedly.
+if is_snapshot "$v"; then
+  label="$v-$(date -u +%Y%m%d-%H%M%S)"
+else
+  label="$v"
+fi
+
+if [[ "$target" == "prod" && "${usage_yes:-false}" != "true" && "$dry_run" != "true" ]]; then
+  read -r -p "Deploy $label to PRODUCTION ($envname, currently $current_label)? [y/N] " answer
+  [[ "$answer" =~ ^[Yy]$ ]] || die "Not deploying"
+fi
+
+existing=$(aws_q elasticbeanstalk describe-application-versions --application-name "$app" --version-labels "$label" \
+  --query 'length(ApplicationVersions)' --output text)
+
+if [[ "$existing" == "0" ]]; then
+  bundle_dir="target/eb/$label"
+  mkdir -p "$bundle_dir"
+  cat >"$bundle_dir/Dockerrun.aws.json" <<EOF
+{
+    "AWSEBDockerrunVersion": "1",
+    "Image": {
+        "Name": "$(ecr_image "$v")"
+    },
+    "Ports": [
+        {
+            "ContainerPort" : 9000,
+            "HostPort" : 80
+        }
+    ]
+}
+EOF
+  s3key="querki/$label-Dockerrun.aws.json"
+  info "Registering $label in Beanstalk application $app (bundle s3://$QUERKI_EB_BUCKET/$s3key)"
+  mutate aws_q s3 cp --only-show-errors "$bundle_dir/Dockerrun.aws.json" "s3://$QUERKI_EB_BUCKET/$s3key"
+  mutate aws_q elasticbeanstalk create-application-version --application-name "$app" --version-label "$label" \
+    --description "Querki $v" --source-bundle "S3Bucket=$QUERKI_EB_BUCKET,S3Key=$s3key" --output text --query 'ApplicationVersion.VersionLabel' >/dev/null
+else
+  info "$app already has version $label; reusing it"
+fi
+
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+info "Deploying $label to $envname (was $current_label)"
+mutate aws_q elasticbeanstalk update-environment --environment-name "$envname" --version-label "$label" \
+  --query 'Status' --output text >/dev/null
+
+if [[ "$dry_run" == "true" ]]; then
+  info "Dry run: nothing changed"
+  exit 0
+fi
+
+info "Waiting for $envname to finish updating (typically a few minutes)"
+# The built-in waiter gives up after ~6.5 minutes; allow a few rounds of it.
+for attempt in 1 2 3; do
+  if aws_q elasticbeanstalk wait environment-updated --environment-names "$envname" 2>/dev/null; then
+    break
+  fi
+  if [[ $attempt -lt 3 ]]; then info "Still updating..."; fi
+done
+
+events=$(aws_q elasticbeanstalk describe-events --environment-name "$envname" --start-time "$started" \
+  --query 'Events[?Severity==`WARN` || Severity==`ERROR` || Severity==`FATAL`].[EventDate,Severity,Message]' --output text)
+if [[ -n "$events" ]]; then
+  echo "--- warnings/errors during the deployment ---" >&2
+  echo "$events" >&2
+fi
+
+read -r final_status final_label health health_status < <(
+  aws_q elasticbeanstalk describe-environments --environment-names "$envname" \
+    --query 'Environments[0].[Status,VersionLabel,Health,HealthStatus]' --output text
+)
+info "$envname: status=$final_status version=$final_label health=$health ($health_status)"
+
+[[ "$final_status" == "Ready" ]] || die "$envname hasn't settled yet; check 'mise run status' shortly"
+[[ "$final_label" == "$label" ]] || die "$envname is running $final_label, not $label -- the deployment failed or was rolled back"
+[[ "$health" != "Red" ]] || die "$envname is running $label but health is Red"
+info "Deployed $label to $envname: http://$(eb_env_field "$envname" CNAME)"

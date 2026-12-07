@@ -39,7 +39,8 @@ All from `./querki/`:
 - `sbt "testOnly querki.foo.BarSpec"` — run a single ScalaTest spec.
 - `sbt "testOnly querki.foo.BarSpec -- -z \"some text\""` — run tests whose name contains substring.
 - `sbt scalafmtAll` / `sbt scalafmtCheckAll` — format or check formatting. `.scalafmt.conf` pins `version = 2.7.5`, `maxColumn = 120`, sorted imports, and `-Xfatal-warnings` is on in `build.sbt` so warnings break the build.
-- `sbt docker:stage` / `sbt docker:publishLocal` — package the server into a Docker image (base `amazoncorretto:8-alpine-jre`, port 9000).
+- `sbt docker:stage` / `sbt docker:publishLocal` — package the server into a Docker image (port 9000).
+- **Build / run locally / release / deploy go through mise tasks** (`querki/mise-tasks/`, documented in `Building and Deploying Querki.md` and `Running Querki Locally.md`): `mise run image | start | stop | logs | status | bump | push | deploy test | promote`. The skills `querki-local`, `querki-release` and `querki-prod` (in `querki/.claude/skills/`) drive them. Prefer these over hand-written `docker`/`aws` commands.
 - `sbt dist` — standard Play distribution tarball.
 
 `Global / onLoad` automatically `project querkiServer`s on sbt startup. `Test / parallelExecution := false` is set globally; don't change this lightly — tests share Ecologies and singletons.
@@ -127,7 +128,7 @@ The owner's testing philosophy — the rationale behind the "mid"/scenario test 
 - `build.sbt` contains a number of `TODO: upgrade when ...` notes that document the dependency chain blocking Play, Akka, Scala, and sbt upgrades. When touching deps, respect those chains.
 - The build has `pipelineStages := Seq(digest, gzip)` and uses `sbt-web-scalajs`; the Scala.js stage is forced to `FullOptStage` in the client project because sbt-web-scalajs otherwise only emits fastOpt.
 - **Logback additivity.** `conf/logback.xml` deliberately attaches `<appender-ref>` only to `<root>`; named loggers below it set per-package levels and have **no** appender-refs. Adding an `<appender-ref>` to a named logger without `additivity="false"` causes every event to be written twice (once by the named logger, once by root). If you want to add a new per-package level, just add `<logger name="..." level="..."/>` — don't copy an `<appender-ref>` line.
-- **Docker tag must match `appV`.** `sbt docker:publishLocal` tags the image as `querkiserver:<appV>`, where `appV` is set near the top of `build.sbt`. Bumping `appV` does not delete the old image tag, so `docker run ... querkiserver:<old-tag>` will silently keep running the old binary while you think you're testing the new code. Always run with the tag that matches the current `appV`, and confirm by checking the Akka version printed during boot (e.g. 3.0.0.7a runs Akka 2.5.26; 3.0.0.8+ runs Akka 2.6.5).
+- **Docker tag must match `appV`.** `sbt docker:publishLocal` tags the image as `querkiserver:<appV>`, where `appV` is set near the top of `build.sbt`. Bumping `appV` does not delete the old image tag, so `docker run ... querkiserver:<old-tag>` will silently keep running the old binary while you think you're testing the new code. The mise tasks (`mise run start`, `run`, `push`, `deploy`) default to the current `appV`, which avoids this; only pass a version when you mean an older one.
 
 ## Where to Look First
 

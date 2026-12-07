@@ -45,18 +45,12 @@ This starts Cassandra and ministack (a lightweight Docker-based AWS emulator), t
 
 ### Building and Running Querki
 
-* **Create the Querki Docker image**: in order to create a current Docker image, go into sbt, and say:
-```
-Docker/publishLocal
-```
-* **Run Querki**. Here goes! You've created and published the local Docker image; run that from the command line as:
-```
-docker run --rm -e QUERKI_ENV=local -e AWS_ACCESS_KEY_ID=XXXXXXXXXXXX1 -e AWS_SECRET_ACCESS_KEY=XXXXXXXXXXXX2 -p 9000:9000 querkiserver:3.x.x.x
-```  
-Update the version number to whatever the current version is. The AWS key values are irrelevant, but need to exist in order to boot.
+The version always comes from `appV` in `build.sbt`; these tasks pick it up automatically.
 
-Or more easily, use mise-en-place -- assuming only the point number has changed, that's:
-```shell
-mr run <last bit of version>
-```
+* **Create the Querki Docker image**: `mise run image`. This runs `sbt Docker/publishLocal`, producing `querkiserver:<appV>` in the local Docker.
+* **Run Querki**. Here goes! Either:
+  * `mise run run`: run it in the foreground (Ctrl-C to stop). Pass a full version, e.g. `mise run run 3.0.0.12`, to run an older image.
+  * `mise run start`: run it in the background as the `querki-local` container, waiting until it answers on port 9000. Then `mise run logs [-f]` to see the log, and `mise run stop` to stop it.
+
+  Under the hood, that's `docker run -e QUERKI_ENV=local -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... -p 9000:9000 querkiserver:<appV>`; the AWS key values are irrelevant, but need to exist in order to boot.
 * **Log in and use Querki**. When that settles down, navigate to `http://localhost:9000`, and theoretically it should show you Querki's login page. Try logging in as the admin.

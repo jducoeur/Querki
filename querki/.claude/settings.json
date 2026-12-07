@@ -1,0 +1,34 @@
+{
+  "enabledPlugins": {
+    "cellar@virtuslab-cellar": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(sbt -batch compile*)",
+      "Bash(sbt -batch querkiClient/compile*)",
+      "Bash(sbt -batch querkiServer/compile*)",
+      "Bash(sbt -batch test:compile*)",
+      "Bash(sbt -batch utst*)",
+      "Bash(sbt -batch ftst*)",
+      "Bash(sbt -batch testOnly *)",
+      "Bash(sbt -batch scalafmtAll*)",
+      "Bash(sbt -batch scalafmtCheckAll*)"
+    ],
+    "ask": [
+      "Bash(docker compose down*)",
+      "Bash(docker push*)",
+      "Bash(aws ecs update-service*)",
+      "Bash(aws elasticbeanstalk *)"
+    ],
+    "deny": [
+      "Read(./localsecrets.conf)",
+      "Read(./aws_creds)",
+      "Read(**/localsecrets*.conf)",
+      "Read(**/aws_creds)",
+      "Read(~/.aws/credentials)",
+      "Bash(aws secretsmanager get-secret-value*)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
+    ]
+  }
+}

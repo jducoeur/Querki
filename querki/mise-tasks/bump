@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+#MISE description="Change the version in build.sbt: start a new SNAPSHOT, or finalize a release"
+#USAGE arg "[level]" help="epoch | major | minor | patch (start/retarget a -SNAPSHOT), or release (drop -SNAPSHOT)"
+#USAGE flag "--set <version>" help="Instead of computing it, set this exact version"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+# Rules:
+#   From a release X:           bump <level>  ->  next <level> after X, plus -SNAPSHOT
+#                               (3.0.0.13 minor -> 3.0.1.0-SNAPSHOT)
+#   From a snapshot X-SNAPSHOT: X is unreleased, so bump only *retargets* it. If X is already a
+#                               <level>-sized step (everything below <level> is zero), nothing changes;
+#                               otherwise <level> goes up and everything below resets.
+#                               (3.0.0.14-SNAPSHOT minor -> 3.0.1.0-SNAPSHOT; 3.0.1.0-SNAPSHOT minor -> no change)
+#   bump release:               X-SNAPSHOT -> X
+
+old=$(current_version)
+level="${usage_level:-}"
+
+if [[ -n "${usage_set:-}" ]]; then
+  [[ -z "$level" ]] || die "Give either a level or --set, not both"
+  new="${usage_set}"
+  validate_version "$new"
+elif [[ "$level" == "release" ]]; then
+  is_snapshot "$old" || die "$old is already a release version"
+  new="${old%-SNAPSHOT}"
+else
+  case "$level" in
+    epoch) idx=0 ;;
+    major) idx=1 ;;
+    minor) idx=2 ;;
+    patch) idx=3 ;;
+    "") die "Say which level to bump (epoch, major, minor, patch or release), or --set <version>" ;;
+    *) die "Unknown level '$level' -- expected epoch, major, minor, patch or release" ;;
+  esac
+  IFS=. read -r -a parts <<<"${old%-SNAPSHOT}"
+  [[ ${#parts[@]} -eq 4 ]] || die "Can't parse version $old"
+
+  needs_increment=true
+  if is_snapshot "$old"; then
+    needs_increment=false
+    for ((i = idx + 1; i < 4; i++)); do
+      [[ "${parts[$i]}" == "0" ]] || needs_increment=true
+    done
+  fi
+
+  if $needs_increment; then
+    parts[$idx]=$((parts[idx] + 1))
+    for ((i = idx + 1; i < 4; i++)); do parts[$i]=0; done
+  fi
+  new="$(IFS=.; echo "${parts[*]}")-SNAPSHOT"
+fi
+
+if [[ "$new" == "$old" ]]; then
+  info "Version stays at $old"
+  exit 0
+fi
+
+sed -i '' "s/^lazy val appV = \".*\"/lazy val appV = \"$new\"/" "$QUERKI_BUILD_SBT"
+[[ "$(current_version)" == "$new" ]] || die "Failed to rewrite appV in $QUERKI_BUILD_SBT"
+info "Version: $old -> $new"

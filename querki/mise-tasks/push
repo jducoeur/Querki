@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Push the local querkiserver:<version> image to ECR (log in, tag, push)"
+#USAGE arg "[version]" help="Full version to push; defaults to appV in build.sbt"
+#USAGE flag "--force" help="Overwrite a release tag that already exists in ECR"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+require_docker
+v="${usage_version:-$(current_version)}"
+validate_version "$v"
+docker image inspect "querkiserver:$v" >/dev/null 2>&1 || die "querkiserver:$v isn't in local Docker -- run 'mise run image' first"
+
+# SNAPSHOT tags get overwritten routinely; a release tag should be pushed exactly once.
+if ! is_snapshot "$v" && ecr_has_tag "$v" && [[ "${usage_force:-false}" != "true" ]]; then
+  die "ECR already has release $v. Releases are meant to be immutable; use --force if you really mean to replace it"
+fi
+
+ecr_login
+remote=$(ecr_image "$v")
+docker tag "querkiserver:$v" "$remote"
+info "Pushing $remote"
+docker push "$remote"
+info "Pushed $v to ECR"

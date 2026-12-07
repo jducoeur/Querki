@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Deploy whatever release is currently on test to prod"
+#USAGE flag "--yes" help="Skip the interactive confirmation"
+#USAGE flag "--dry-run" help="Show what would happen, without changing anything in AWS"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+on_test=$(eb_env_field "$(eb_env_for test)" VersionLabel)
+on_prod=$(eb_env_field "$(eb_env_for prod)" VersionLabel)
+
+[[ "$on_test" != *-SNAPSHOT* ]] || die "Test is running $on_test, a SNAPSHOT; deploy a release to test first"
+validate_version "$on_test"
+[[ "$on_test" != "$on_prod" ]] || die "Prod is already running $on_test"
+
+args=(prod "$on_test")
+[[ "${usage_yes:-false}" == "true" ]] && args+=(--yes)
+[[ "${usage_dry_run:-false}" == "true" ]] && args+=(--dry-run)
+info "Promoting $on_test from test to prod (prod is on $on_prod)"
+exec mise run deploy "${args[@]}"

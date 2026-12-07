@@ -20,6 +20,8 @@ querki/scalajs/.gitignore
 querki/journal/
 querki/snapshots/
 
+.claude/settings.local.json
+
 #################
 ## Eclipse
 #################

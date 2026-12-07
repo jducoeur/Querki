@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+#MISE description="Start Querki in the background from local Docker, and wait until it answers on :9000"
+#USAGE arg "[version]" help="Full version to run; defaults to appV in build.sbt"
+#USAGE flag "--timeout <seconds>" default="300" help="How long to wait for Querki to answer"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+require_docker
+v="${usage_version:-$(current_version)}"
+docker image inspect "querkiserver:$v" >/dev/null 2>&1 || die "querkiserver:$v isn't in local Docker -- run 'mise run image' first"
+
+for c in cassandra-local ministack-local; do
+  [[ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" == "true" ]] ||
+    die "$c isn't running -- run 'mise run local-up' first"
+done
+
+if docker inspect "$QUERKI_LOCAL_CONTAINER" >/dev/null 2>&1; then
+  info "Removing the existing $QUERKI_LOCAL_CONTAINER container"
+  docker stop -t 30 "$QUERKI_LOCAL_CONTAINER" >/dev/null || true
+  docker rm -f "$QUERKI_LOCAL_CONTAINER" >/dev/null
+fi
+
+# Deliberately not --rm, so that the logs survive if Querki dies during boot. 'mise run stop' removes it.
+info "Starting querkiserver:$v as container $QUERKI_LOCAL_CONTAINER"
+docker run -d --name "$QUERKI_LOCAL_CONTAINER" \
+  -e QUERKI_ENV=local -e AWS_ACCESS_KEY_ID=XXXXXXXXXXXX1 -e AWS_SECRET_ACCESS_KEY=XXXXXXXXXXXX2 \
+  -p 9000:9000 "querkiserver:$v" >/dev/null
+
+deadline=$((SECONDS + usage_timeout))
+while ((SECONDS < deadline)); do
+  if [[ "$(docker inspect -f '{{.State.Running}}' "$QUERKI_LOCAL_CONTAINER" 2>/dev/null)" != "true" ]]; then
+    echo "--- last 60 log lines ---" >&2
+    docker logs --tail 60 "$QUERKI_LOCAL_CONTAINER" >&2 || true
+    die "Querki exited during startup (full logs: 'mise run logs')"
+  fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:9000/ || true)
+  if [[ "$code" =~ ^[23] ]]; then
+    info "Querki $v is up at http://localhost:9000 (HTTP $code). Logs: 'mise run logs'; stop: 'mise run stop'"
+    exit 0
+  fi
+  sleep 3
+done
+
+echo "--- last 40 log lines ---" >&2
+docker logs --tail 40 "$QUERKI_LOCAL_CONTAINER" >&2 || true
+die "Querki didn't answer on :9000 within ${usage_timeout}s (still running; 'mise run stop' to kill it)"

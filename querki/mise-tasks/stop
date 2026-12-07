@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Stop the background Querki started by 'mise run start'"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+if docker inspect "$QUERKI_LOCAL_CONTAINER" >/dev/null 2>&1; then
+  docker stop -t 30 "$QUERKI_LOCAL_CONTAINER" >/dev/null || true  # SIGTERM first, so Akka can shut down cleanly
+  docker rm -f "$QUERKI_LOCAL_CONTAINER" >/dev/null
+  info "Stopped and removed $QUERKI_LOCAL_CONTAINER"
+else
+  info "$QUERKI_LOCAL_CONTAINER isn't running"
+fi

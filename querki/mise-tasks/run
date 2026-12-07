@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Run Querki in the foreground from local Docker (defaults to the current appV)"
+#USAGE arg "[version]" help="Full version to run, e.g. 3.0.0.13; defaults to appV in build.sbt"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+require_docker
+v="${usage_version:-$(current_version)}"
+info "Running querkiserver:$v on http://localhost:9000 (Ctrl-C to stop)"
+exec docker run --rm --name "$QUERKI_LOCAL_CONTAINER" \
+  -e QUERKI_ENV=local -e AWS_ACCESS_KEY_ID=XXXXXXXXXXXX1 -e AWS_SECRET_ACCESS_KEY=XXXXXXXXXXXX2 \
+  -p 9000:9000 "querkiserver:$v"

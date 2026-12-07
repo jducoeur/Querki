@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Build the Querki Docker image (querkiserver:<appV>) into the local Docker"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+require_docker
+v=$(current_version)
+info "Building querkiserver:$v"
+sbt -batch Docker/publishLocal
+docker image inspect "querkiserver:$v" >/dev/null 2>&1 || die "Build finished, but querkiserver:$v isn't in local Docker"
+info "Built querkiserver:$v"

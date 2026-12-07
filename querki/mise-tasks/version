@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Print the current Querki version (appV in build.sbt)"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+current_version
