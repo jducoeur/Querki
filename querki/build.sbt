@@ -8,7 +8,7 @@ lazy val clients = Seq(querkiClient)
 
 lazy val scalaV = "2.13.18"
 lazy val akkaV = "2.6.21"
-lazy val appV = "3.0.0.13"
+lazy val appV = "3.0.1.0"
 
 lazy val sharedSrcDir = "scala"
 
@@ -183,6 +183,9 @@ lazy val querkiServer = (project in file("scalajvm")).settings(
   Test / fork := true,
   // So that the FullMidTests can run:
   Test / envVars := Map("QUERKI_ENV" -> "scenario"),
+  // Don't let testOnly (and thus the utst / ftst aliases) fan out to the aggregated Scala.js client, whose
+  // test runner currently crashes; see the TODO on .aggregate below:
+  Test / testOnly / aggregate := false,
   // For cats:
   scalacOptions ++= querkiScalacOptions,
   buildInfoKeys := Seq[BuildInfoKey](name, version, scalaVersion, sbtVersion),
@@ -313,9 +316,9 @@ lazy val sharedDependencies = Def.setting(Seq(
 ))
 
 // utst -- run the Unit Tests:
-addCommandAlias("utst", """querkiServer/test-only -- -l "org.scalatest.tags.Slow"""")
+addCommandAlias("utst", "querkiServer/testOnly -- -l org.scalatest.tags.Slow")
 // ftst -- run the Functional (browser) Tests:
-addCommandAlias("ftst", """querkiServer/test-only -- -n "org.scalatest.tags.Slow"""")
+addCommandAlias("ftst", "querkiServer/testOnly -- -n org.scalatest.tags.Slow")
 
 Global / onLoad := (Global / onLoad).value.andThen("project querkiServer" :: _)
 

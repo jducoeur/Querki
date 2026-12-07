@@ -30,7 +30,7 @@ class IndexPage(params: ParamMap)(implicit val ecology: Ecology) extends Page("i
       cls := "col-md-6",
       h3(title),
       ul(
-        for { space <- section } yield showSpace(space)
+        for { space <- section.sortBy(_.displayName.toLowerCase) } yield showSpace(space)
       )
     )
   }
