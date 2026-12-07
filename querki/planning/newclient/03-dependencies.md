@@ -83,7 +83,9 @@ sbt-web-scalajs) and wraps several in typed facades. Status for the rewrite:
    autocomplete), jstree (trees), moment (dates), raty (ratings).** Each needs a deliberate
    replacement decision; the photos/upload chain is the heaviest.
 3. **Bootstrap 3** is pervasive and EOL but low-risk to keep short-term; a CSS framework decision
-   can be deferred but should be on the radar (it affects every page's markup).
+   can be deferred but should be on the radar (it affects every page's markup). **Decided
+   2026-12-07:** keep BS3 for the rewrite; upgrade to a current Bootstrap or switch to something like
+   Bulma as a fast-follow *after* the Calico client ships (doc 04, milestone 9).
 4. **The keep-list is small and clean**: upickle + autowire (API), fastparse (shared parser),
    Scalatags in shared code. The new client adds the Typelevel stack and drops the homebrew +
    Scala.Rx layers.

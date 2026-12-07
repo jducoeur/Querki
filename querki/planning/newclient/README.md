@@ -27,6 +27,9 @@ regression risk.
   the old client can ignore) over changes to existing behavior the old client depends on.
 - **Same UI widget libraries / facades** where reasonable (Bootstrap, jQuery facades, etc.), at
   least initially.
+- **Then modernize the UI layer as a fast-follow.** Once the Calico client is working and released,
+  replace the antiquated Bootstrap 3 with a current Bootstrap or possibly Bulma. Not part of the
+  rewrite proper; details TBD (doc 04, milestone 9).
 - **Throw away the homebrew framework**: the `Gadgets` library (`org.querki.gadgets.*`), the
   `squery` helpers, the Scala.Rx-based reactivity, and the custom client-side `Ecology`. Calico +
   Cats Effect + fs2 + Signal replaces all of that.
@@ -113,6 +116,9 @@ Keep this updated so work can resume after a quota refresh.
   Style Recommendation" ("use fewer braces, not no braces") + the owner's nuance that braceless is
   for short clauses only (≤~5 lines), braces beyond. Noted scalafmt can't enforce the line-count
   nuance, so keep it a human convention.
+- **2026-12-07** — Resumed the effort in a new thread. Added an end-of-project todo: after the
+  Calico client ships, fast-follow with a UI-framework modernization (Bootstrap 3 → current
+  Bootstrap or Bulma). Recorded in docs 03/04 (milestone 9) and the goals above.
 - **Next natural step:** turn the inventory (docs 01–08) + the language/testing decisions (09/10)
   into an actual phased implementation plan — scaffolding the parallel Scala 3 sbt project, the 2.13
   shared-code stepping-stone, the transport seam + RPC choice, the shared environment/Signal model,

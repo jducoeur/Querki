@@ -103,6 +103,21 @@ read-only viewing, then the interactive features in increasing order of difficul
 
 Each milestone should be independently demoable in the parallel client.
 
+9. **Fast-follow, *after* the Calico client is complete and released (and the old client
+   retired): modernize the UI component layer.** Replace the EOL **Bootstrap 3** with either a
+   current Bootstrap (5.x) or possibly a different CSS framework such as **Bulma**. Explicitly *not*
+   part of the rewrite itself — the rewrite keeps BS3 so the two clients look the same and we're
+   only changing one big thing at a time. Details deliberately deferred; things to keep in mind:
+   - Bootstrap classes aren't only in client code: **server-rendered HTML** (QL/Wikitext output,
+     edit controls, Twirl pages) and possibly users' own Space content carry them too, so this
+     touches the server and needs a look at what user content depends on. Doing it after the old
+     client is gone means only one client has to agree with the server's markup.
+   - **Cheap prep during the rewrite:** keep Bootstrap knowledge in the new client centralized
+     (a small set of Calico helpers for modal/alert/tabs/buttons/grid, rather than raw `"btn
+     btn-primary"` strings scattered across pages), so the swap later is mostly a one-module change.
+   - Bulma is CSS-only (no JS), which fits Calico well — the JS-driven BS3 widgets (modal, tabs,
+     popover, carousel) will already have become Calico components by then.
+
 ---
 
 ## Isolation strategy (the overriding constraint)
@@ -134,7 +149,8 @@ only in service of isolation. Concrete posture for this effort:
 - Server-HTML hooking: pursue the hybrid (client-renders-interactive) direction, or preserve the
   hook model initially to minimize server coupling?
 - Bootstrap 3 + jQuery: confirm "keep transitionally, retire feature-by-feature" is the intended
-  posture (vs. a clean-CSS rewrite up front).
+  posture (vs. a clean-CSS rewrite up front). *(Bootstrap: **answered 2026-12-07** — keep BS3
+  through the rewrite; modernizing to BS5 or Bulma is a post-release fast-follow, milestone 9.)*
 - How much should the new client honor the existing functional-test DOM contracts
   (`#_pageRendered`, `_spaceLink`, ids/classes the Selenium tests assert), vs. rewriting those tests
   alongside?
