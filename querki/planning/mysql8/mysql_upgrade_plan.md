@@ -162,7 +162,7 @@ with the reads above. No outstanding parser concerns under the new driver.
 
 Deferred until the upgrade is actually proven out (don't do these prematurely):
 
-- **Update `Running Querki Locally.md` (line ~15).** It still tells new devs to install **MySQL 5.7**
+- **DONE 2026-12-07** (local confirmed running `mysql@8.4`). **Update `Running Querki Locally.md` (line ~15).** It still tells new devs to install **MySQL 5.7**
   and says *"we aren't yet compatible with 8.0."* Once local is validated on 8.4, change that to point
   at the new supported version and drop the incompatibility note. Do this **after** local is confirmed
   working on 8.4, not before — no point telling people to install 8.4 until it's proven.

@@ -15,15 +15,20 @@ Inside `querki/`:
 - `scalajvm/` — Play 2.8 server (project `querkiServer`). Source in `app/`, tests in `test/`, config in `conf/`.
 - `scalajs/` — Scala.js browser client (project `querkiClient`). Compiles to JS that the Play server serves.
 - `scala/` — sbt-crossproject `querkiShared` with `shared/`, `jvm/`, `js/` source roots. Anything needed on both sides (client ↔ server API traits, QL text parser, data models like `OID`, `Kind`, `Wikitext`) lives here.
-- `project/` — sbt plugins and build meta. sbt version is pinned in `project/build.properties` (1.4.9).
+- `project/` — sbt plugins and build meta. sbt version is pinned in `project/build.properties` (1.10.11).
+- `mise-tasks/` + `scripts/release-lib.sh` + `mise.toml` — the build / run / release / deploy tasks (see below).
+- `local/` — `docker-compose.yml` for local infrastructure: Cassandra 4.1 plus ministack (a local AWS Secrets Manager emulator).
+- `planning/` — planning docs, one subdirectory per effort (e.g. `newclient/` for the Calico client rewrite, `mysql8/` for the MySQL 8.4 upgrade), plus `reference-philosophy-of-testing.md`.
+- `.claude/skills/` — the `querki-local`, `querki-release` and `querki-prod` skills.
+- `Building and Deploying Querki.md`, `Running Querki Locally.md` — the human-facing how-tos.
 
-Scala is pinned to `2.12.15`, Akka to `2.6.5`. Target JDK is Java 8 (Corretto in Docker). These versions are locked by transitive dependencies and comments in `build.sbt` enumerate what blocks each upgrade — treat version bumps as non-trivial.
+Current versions: Scala `2.13.18`, Akka `2.6.21`, Play `2.8.22`, Scala.js `1.20.2`, `akka-persistence-cassandra` `1.0.1`. Target JDK is **Java 11** (`eclipse-temurin:11-jre-jammy` in Docker; `corretto-11` via mise locally). MySQL is **8.4** (RDS in Test and Prod). Many dependency versions are constrained by transitive dependencies, and `TODO` comments in `build.sbt` record what blocks each upgrade — treat version bumps as non-trivial, and step through them incrementally.
 
 ## Files to Never Read
 
 **Anything ignored by git is private and should not be read.** The top-level `.gitignore` is where to check. Most importantly:
 
-- `querki/localsecrets.conf` — contains real secrets
+- `querki/localsecrets.conf`, `querki/localsecrets.cass3.conf`, `querki/localsecrets.cass4.conf` — contain real secrets
 - `querki/aws_creds`
 - `*.db`, `logs/`, `target/`, `tmp/`, `testdb/`, `querki/journal/`, `querki/snapshots/`, `project/project/`, `play-fork-run.sbt`, `sbt-ui.sbt`, `local.sbt`
 
@@ -34,22 +39,24 @@ Scala is pinned to `2.12.15`, Akka to `2.6.5`. Target JDK is Java 8 (Corretto in
 All from `./querki/`:
 
 - `sbt compile` — builds server + client + shared together. The `querkiServer` project `.aggregate`s the Scala.js client, so a plain `compile` in `querkiServer` builds everything.
-- `sbt utst` — **unit tests** (command alias). Runs `querkiServer/test-only` excluding tests tagged `org.scalatest.tags.Slow`. This is the fast, in-process test suite.
-- `sbt ftst` — **functional / mid tests** (command alias). Runs only tests tagged `Slow`. Requires `QUERKI_ENV=scenario` (already set via `Test / envVars` in `build.sbt`) and uses `conf/application.test.conf`.
+- `sbt utst` — **unit tests** (command alias). Runs `querkiServer/testOnly` excluding tests tagged `org.scalatest.tags.Slow`. This is the fast, in-process test suite. `mise run utst` wraps it, writing the full log to `target/test-logs/utst.log` and printing just the summary.
+- `sbt ftst` — **scenario ("mid") + functional tests** (command alias). Runs only tests tagged `Slow`. Requires `QUERKI_ENV=scenario` (already set via `Test / envVars` in `build.sbt`) and uses `conf/application.test.conf`. `mise run ftst` wraps it the same way.
+- Use `sbt -batch <task>` for one-shot invocations.
+- **Coverage:** sbt-scoverage is in the build with `coverageFailOnMinimum := true`. The floors (`coverageMinimumStmtTotal` / `coverageMinimumBranchTotal` in `build.sbt`) are currently low and meant to ratchet upward toward 100; the old client's packages are excluded from coverage until the client rewrite.
 - `sbt "testOnly querki.foo.BarSpec"` — run a single ScalaTest spec.
 - `sbt "testOnly querki.foo.BarSpec -- -z \"some text\""` — run tests whose name contains substring.
 - `sbt scalafmtAll` / `sbt scalafmtCheckAll` — format or check formatting. `.scalafmt.conf` pins `version = 2.7.5`, `maxColumn = 120`, sorted imports, and `-Xfatal-warnings` is on in `build.sbt` so warnings break the build.
-- `sbt docker:stage` / `sbt docker:publishLocal` — package the server into a Docker image (port 9000).
-- **Build / run locally / release / deploy go through mise tasks** (`querki/mise-tasks/`, documented in `Building and Deploying Querki.md` and `Running Querki Locally.md`): `mise run utst | ftst | image | start | stop | logs | status | check-version | bump | push | deploy test | promote`. Run them as single plain commands (no pipes/chains/redirects) so they match the allow-list. The skills `querki-local`, `querki-release` and `querki-prod` (in `querki/.claude/skills/`) drive them. Prefer these over hand-written `docker`/`aws` commands.
-- `sbt dist` — standard Play distribution tarball.
+- **Build / run locally / release / deploy go through mise tasks** (`querki/mise-tasks/`, documented in `Building and Deploying Querki.md` and `Running Querki Locally.md`): `mise run utst | ftst | image | start | run | stop | logs | status | version | check-version | bump | push | deploy test | deploy prod | promote`, plus `local-up` / `local-down` (local Cassandra + Secrets Manager) and `awslogin` from `mise.toml`. The version always comes from `appV` in `build.sbt`. Releases go to Elastic Beanstalk via ECR; `deploy` generates the Dockerrun bundle itself (there's no checked-in `Dockerrun.aws.json` any more). Run them as single plain commands (no pipes/chains/redirects) so they match the allow-list. The skills `querki-local`, `querki-release` and `querki-prod` (in `querki/.claude/skills/`) drive them. Prefer these over hand-written `sbt docker:*` / `docker` / `aws` commands.
 
 `Global / onLoad` automatically `project querkiServer`s on sbt startup. `Test / parallelExecution := false` is set globally; don't change this lightly — tests share Ecologies and singletons.
 
 ### Runtime Environments
 
-The server **will refuse to start without `QUERKI_ENV` set.** `QuerkiEnv` reads it and the matching sub-config block is merged on top of the base config (see `QuerkiApplicationLoader.configurationWithEnv`). Values are (at least): `dev`, `prod`, `scenario`, `test`, `testnode`. Test infrastructure sets `scenario`.
+The server **will refuse to start without `QUERKI_ENV` set.** `QuerkiEnv` (`querki.system.QuerkiEnv`) reads it and the matching sub-config block is merged on top of the base config (see `QuerkiApplicationLoader.configurationWithEnv`). Values are `local`, `scenario`, `test` and `prod`. Test infrastructure sets `scenario`; `mise run start` / `run` set `local`.
 
-Secrets come from AWS Secrets Manager in prod (see `SecretsLoader`) and from `localsecrets.conf` locally. `secrets.conf.template` shows the expected keys (SMTP password, Play crypto secret, MySQL creds, Cassandra contact points).
+Secrets always come from AWS Secrets Manager (see `querki.system.SecretsLoader`). Locally that's the ministack emulator started by `mise run local-up`, which loads `localsecrets.cass4.conf` into it. `scalajvm/conf/secrets.cass4.conf.template` shows the expected keys for the current Cassandra driver (`secrets.cass3.conf.template` is the old Driver 3 shape).
+
+Locally, only the Querki server runs in Docker. Cassandra runs in Docker via `local/docker-compose.yml`, but **MySQL runs natively on the host Mac** (Homebrew), reached from the container as `host.docker.internal`.
 
 ## High-Level Architecture
 
@@ -91,9 +98,9 @@ A **Space** (a user-owned collection of Things) is the main unit of live state. 
 
 Persisted messages must be marked `UseKryo` and registered via `persistentMessages` on their Ecot (`akka-kryo-serialization` is used, initialized through `querki.persistence.KryoInit`). **Never change a persisted message's shape without an evolution** — the `querki.evolutions` package exists precisely for schema migration of journaled state.
 
-#### akka-persistence-cassandra 0.98 → 1.0.1 (mid-migration)
+#### akka-persistence-cassandra 0.98 → 1.0.1 config footguns
 
-The codebase is in the middle of upgrading `akka-persistence-cassandra` from 0.98 (with Datastax Driver 3) to 1.0.1 (with the shaded Datastax Driver 4). Two major footguns to be aware of when touching anything persistence-related:
+The build is on `akka-persistence-cassandra` 1.0.1 (with the shaded Datastax Driver 4, `java-driver-core-shaded` 4.6.1); it used to be on 0.98 (Datastax Driver 3), and leftovers of the old configuration style are still around. Two major footguns to be aware of when touching anything persistence-related:
 
 1. **Plugin paths changed.** 0.98 uses top-level config namespaces `cassandra-journal { ... }` and `cassandra-snapshot-store { ... }`; 1.0.1 uses `akka.persistence.cassandra.journal { ... }` and `akka.persistence.cassandra.snapshot { ... }`. `persistence.conf` has been migrated to set `akka.persistence.journal.plugin = "akka.persistence.cassandra.journal"` (and the snapshot equivalent), so the plugin resolves to the 1.0.1 namespace. **Any settings still living under `cassandra-journal { ... }` / `cassandra-snapshot-store { ... }` in `application.conf` (and in production secrets) are silently ignored** — including `keyspace`, `keyspace-autocreate`, `authentication`, etc. As of this writing, `application.conf.template` still uses the old namespaces; that's stale and misleading.
 2. **Driver config namespaces changed too.** Driver 3 reads `cassandra-journal.contact-points = [...]`; Driver 4 reads `datastax-java-driver.basic.contact-points = [...]` and `datastax-java-driver.basic.load-balancing-policy.local-datacenter = "..."`. The two are mutually unintelligible — a Driver 4 binary with only Driver 3 config falls back to its built-in default of `127.0.0.1:9042`, which from inside the Querki Docker container resolves to nothing.
@@ -111,8 +118,10 @@ Some leftover lines in `persistence.conf` that look meaningful are now dead and 
 Three distinct test styles, all under `scalajvm/test/`:
 
 1. **Unit tests** (`querki/test/QuerkiTests.scala` base class, individual specs like `QLTests`, `TypeTests`, `PropertyTests`). Use stub Ecots (`PublicUrlStub`, `UserAccessStub`, `ControllableTimeProvider`), no real Actors. Fast. Run with `sbt utst`.
-2. **Mid tests** (`querki/test/mid/`). Tagged `@Slow`, so included in `sbt ftst`. `FullMidTests` composes many sub-suites (basic, conversations, security, publication) into one engine boot to save startup time. They hit the real server via the API layer. The test DSL is in `AllFuncs.scala` / `TestOp.scala`.
-3. **Functional tests** (`querki/test/functional/`). Browser-driven (Selenium-ish) tests. Heaviest to run.
+2. **Scenario tests** — the owner's preferred term; historically "mid tests" (`querki/test/mid/`). Tagged `@Slow`, so included in `sbt ftst`. `FullMidTests` composes many sub-suites (basic, conversations, security, publication) into one engine boot to save startup time. They hit the real server via the API layer. The test DSL is in `AllFuncs.scala` / `TestOp.scala`.
+3. **Functional tests** (`querki/test/functional/`). Browser-driven (Selenium-ish) tests against the old client. Heaviest to run; these will be replaced by the new client's own scenario tests.
+
+There's also `querki/test/regression/`. The old Scala.js client's own tests are not run (they have decayed).
 
 `RealTestingEcot` and `TestingEcot` (`querki.test`) provide test-only hooks that production code must not call.
 
@@ -122,7 +131,7 @@ The owner's testing philosophy — the rationale behind the "mid"/scenario test 
 
 - **Import `querki.globals._` at the top of server files**, not a grab bag. It brings in `Ecology`, `EcologyMember`, `Future`, `Config`, `QLog`, `fut` (alias for `Future.successful`), `OID`, `SpaceState`, `PublicException`, etc. There's a parallel `querki.globals` on the Scala.js side.
 - **`awaitHack` means "this is a known bug, fix it"**; `awaitIntentionally` means "verified synchronous, ok to block." Don't sprinkle new `Await.result` calls without using one of those markers.
-- `-Xfatal-warnings` + `-Ywarn-unused:imports` are on. Unused imports will break the build. Twirl's spurious unused-import warnings are specifically silenced in `build.sbt`.
+- `-Xfatal-warnings` + `-Ywarn-unused:imports` are on. Unused imports will break the build. `querkiScalacOptions` in `build.sbt` also carries a long list of `-Wconf:...:s` suppressions — mostly Scala 2.13 collection deprecations left over from the 2.12 → 2.13 upgrade, plus Twirl's spurious unused-import warnings and autowire macro noise. Those are a to-be-fixed-incrementally backlog: prefer fixing new code over adding more suppressions.
 - The server-side `Ecology` type is `EcologyBase[SpaceState, EcotImpl]`; the client's is different (lives in `querki.ecology` within `scalajs/`). Shared code uses the abstract `EcologyBase[ST, ET]` form.
 - Routes are in `scalajvm/conf/routes`. The main ones: `/u/:user/:space/` → SPA; `/raw/...` → server-rendered HTML; `/_apiRequest` and `/u/:user/:space/_apiRequest` → autowire RPC; `/graphql/:user/:space` → GraphQL.
 - `build.sbt` contains a number of `TODO: upgrade when ...` notes that document the dependency chain blocking Play, Akka, Scala, and sbt upgrades. When touching deps, respect those chains.
@@ -136,3 +145,4 @@ The owner's testing philosophy — the rationale behind the "mid"/scenario test 
 - **New QL function**: find an existing Ecot in the relevant domain (e.g. `querki.logic.LogicModule`, `querki.collections.CollectionsModule`) and add a `new InternalMethod(...)` under its `lazy val props`.
 - **New Property or Type available to users**: same pattern — add to an Ecot's `props` / `types` / `things` seqs; `CoreEcot.addSystemObjects` merges them into the System Space automatically.
 - **Changing persisted events**: add a new message class with a fresh `(ecotId, localId)` in `persistentMessages`, write an evolution, and never delete the old one.
+- **The client rewrite**: the Scala.js client in `scalajs/` is slated to be replaced by a new Scala 3 / Calico client, built in parallel as a separate sbt project. Planning, status log and the phased implementation plan are in `planning/newclient/` (start with its `README.md`). Until cutover, avoid behavior changes to the old client.

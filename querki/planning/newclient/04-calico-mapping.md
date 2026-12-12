@@ -21,7 +21,7 @@ listeners, timers. This is the structural win over Scala.Rx (no `Ctx.Owner` leak
 | `Var[T]` / `Rx{}` (Scala.Rx) | `SignallingRef[IO, T]` / `Signal` (fs2) | Direct conceptual map. `.now` → `.get` (in IO); `()=` → `.set`. |
 | `Ctx.Owner` ownership (leaky) | `Resource` scope | Cleanup is automatic; the leak disappears. |
 | `Ecology` / `ClientEcot` / `interface[X]` (service locator) | An explicit environment record threaded as a value, built once in a `Resource` (or `Reader`-ish) | Don't reproduce the registry; pass a small `AppContext` (DataAccess, Router, StatusLine, ApiClient, etc.). Some may be `IO`-returning services. |
-| `PageManager` hash router | A hash router: `Signal[IO, Route]` derived from a `fs2.Stream` of `hashchange` events; the app renders `route.map(renderPage)` | Keep the `#!name?params` URL scheme for compatibility. Likely hand-rolled (small) to match exactly. |
+| `PageManager` hash router | A path router: `Signal[IO, Route]` over the History API (`popstate`); the app renders `route.map(renderPage)` | **Superseded 2026-12-12 (doc 14):** path-based URLs under `/u2/`, with old `#!name?params` URLs absorbed and rewritten automatically. Likely hand-rolled (small). |
 | `Page.pageContent: Future[PageContents]` | `def page(...): Resource[IO, dom.Node]` that does its loads in `IO` | `Future` → `IO`. Async loads become `IO` in the component's setup. |
 | `Client[XFunctions].foo().call(): Future` | thin `IO` wrapper over autowire `.call()` | `IO.fromFuture`. Keep autowire/upickle. |
 | `StatusLine` (mutable toast) | a `SignallingRef[IO, Option[StatusMsg]]` rendered globally | Straightforward. |
@@ -77,18 +77,26 @@ it as a single wrapper service early, since every feature depends on it.
 
 ## Candidate milestone ordering (rough, to refine into the real plan)
 
+> **Superseded for ordering purposes by [doc 13](13-implementation-plan.md)** (2026-12-07), which
+> refines these milestones into phases and maps back to the numbers below. Kept here for the
+> reasoning.
+
 The guiding principle: stand up the skeleton + the cross-cutting services first, then ship
 read-only viewing, then the interactive features in increasing order of difficulty.
 
 0. **Project scaffolding.** New sbt sub-project (`querkiClient2`?) depending on `querkiSharedJs`,
    pulling in Calico/CE/fs2. Gets a trivial Calico app rendering "hello" into a root element,
-   deployable in parallel with the old client behind a flag/route.
+   deployable in parallel with the old client behind a flag/route. Emit **ES modules** from the
+   start, served from a version-specific path, with a bundle-size report (doc 12).
 1. **Bootstrap + env.** The handshake (read pickled `RequestInfo`), build the `AppContext`, mount
    into root.
 2. **API client.** The `IO` wrapper over autowire with the full `ResponseWrapper`/error-envelope
    behavior. + `StatusLine` as a global signal.
-3. **Router + chrome.** Hash router (`#!name?params`), `MenuBar`/footer shell, `Page` equivalent
-   (a `Route => Resource[IO, dom.Node]`).
+3. **Router + chrome.** Path router with old-hash absorption (doc 14), `MenuBar`/footer shell, `Page` equivalent
+   (a `Route => Resource[IO, dom.Node]`). The page registry resolves routes **asynchronously**
+   (`routeName → IO[PageFactory]`), so any feature can later move into a lazily-loaded chunk with
+   a one-line change; a failed chunk load goes through the same stale-client → full-reload path as
+   a 412 (doc 12).
 4. **Read-only viewing.** `ThingPage` display path: `getThingInfo` + `getThingPage`, render the
    server Wikitext HTML (QText) with link-rewriting. No editing yet. This proves the
    server-HTML-display story end to end and is genuinely useful.
@@ -155,6 +163,9 @@ only in service of isolation. Concrete posture for this effort:
   (`#_pageRendered`, `_spaceLink`, ids/classes the Selenium tests assert), vs. rewriting those tests
   alongside?
 - Naming/placement of the new sbt project and its URL route for parallel deployment.
+- Lazy-loaded module splitting: confirm the seams-from-day-one + "admin first, measure before
+  further splits" posture (doc 12, "Decisions to confirm"). Note that ES-module output means the
+  new client needs its own entry-page contract, which bears on the bootstrap question above.
 - For shared contracts currently duplicated (like `propPath`): lift into `querkiShared` now (so the
   old client de-risks too), or only as each feature is ported? (Leaning: lift opportunistically when
   we touch the area, since it's additive and reduces drift.)

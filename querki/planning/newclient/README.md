@@ -54,6 +54,9 @@ regression risk.
 | [09-scala3-and-shared-code.md](09-scala3-and-shared-code.md) | The plan to build the new client in **Scala 3**, the JVM/2.13/3 interop facts, the recommended incremental path (2.13 stepping-stone → cross-build shared to 3), and the complications — chiefly **autowire** (Scala-2-only RPC) and upickle pickler derivation across the version boundary. |
 | [10-testing-strategy.md](10-testing-strategy.md) | The **scenario-testing** harness design: the headline finding that a **browser-free jsdom** harness is feasible; how to "stand up the engine once" across the JVM/JS boundary (real-engine vs emulator); the `StateT[IO, UiState, A]` DSL echoing the server mid-tests; determinism/seams; and scoverage-clamped-to-100. |
 | [11-coding-style.md](11-coding-style.md) | Scala 3 **coding style** for the new client: the community "Common Scala Style Recommendation" ("use fewer braces, not no braces") + the owner's nuance — **braceless only for short clauses (≤~5 lines), braces beyond**. Plus carry-over repo conventions and scalafmt implications. |
+| [12-module-splitting.md](12-module-splitting.md) | **Lazy-loaded Scala.js modules**: how code splitting works (`js.dynamicImport`, ES-module output), honest sizing, audience-based chunk candidates (core / edit / design / sharing / admin / photos-upload), the seams to build in from milestone 0 (async page registry, versioned chunk paths + stale-chunk→reload, bundle report), and why sbt sub-projects are a separate question. |
+| [13-implementation-plan.md](13-implementation-plan.md) | **The phased implementation plan** (draft): phase 0 shared-code prep for Scala 3 → skeleton/module-splitting proof of concept → foundations (handshake, RPC, API client, scenario harness) → app shell → identity + read-only viewing (first dogfood) → server-HTML decision → editing → owner features → admin/remainder → cutover → BS3 fast-follow. Includes the decision-blocks-phase table and main risks. |
+| [14-url-scheme-and-routing.md](14-url-scheme-and-routing.md) | **URL scheme and routing** (decided 2026-12-12): the new client at `/u2/` with path-based routing instead of `#!` hashes, automatic absorption of old hash URLs, forwarding through beta → opt-out → move into `/u/`, how relative content links and server endpoints fit, and the router-library assessment (frontroute vs. `calico.router` vs. hand-rolled). |
 | [reference-philosophy-of-testing.md](../reference-philosophy-of-testing.md) | Condensed summary of the owner's 8-part "A Philosophy of Testing" Medium series — the authoritative intent behind the testing approach (scenario tests, nuanced 100%, determinism, code-for-testing). **Lives in `planning/` (parent dir), not `newclient/`** — it's a general long-term reference for the whole app, not specific to the rewrite. |
 
 (Docs 01–04 cover the whole client at survey depth. Docs 05–08 are the per-package deep dives.
@@ -119,8 +122,53 @@ Keep this updated so work can resume after a quota refresh.
 - **2026-12-07** — Resumed the effort in a new thread. Added an end-of-project todo: after the
   Calico client ships, fast-follow with a UI-framework modernization (Bootstrap 3 → current
   Bootstrap or Bulma). Recorded in docs 03/04 (milestone 9) and the goals above.
-- **Next natural step:** turn the inventory (docs 01–08) + the language/testing decisions (09/10)
-  into an actual phased implementation plan — scaffolding the parallel Scala 3 sbt project, the 2.13
-  shared-code stepping-stone, the transport seam + RPC choice, the shared environment/Signal model,
-  the Calico modal/dialog, and the scenario harness skeleton, sequenced per doc 04 §"candidate
-  ordering" / doc 08 §13.
+- **2026-12-07** — Considered splitting the client into lazily-loaded Scala.js modules; wrote doc
+  12. Conclusion: build the seams in from milestone 0 (they're cheap now, painful later), split
+  coarsely by audience at route boundaries (admin first), and measure before splitting further.
+  Folded into doc 04's milestones 0/1/3.
+- **2026-12-07** — User confirmed doc 12's posture (seams from day one; admin as the only initial
+  split). Drafted the **implementation plan** (doc 13). While checking the build, found that the
+  **2.13 stepping-stone is already done** (Scala 2.13.18, sbt 1.10.11, Scala.js 1.20.2, scoverage
+  in the build), so phase 0 is now just getting the shared code ready for a Scala 3 build:
+  parser-combinators 2.x, `-Xsource:3`, a Scala 3 JS-only shared project, `macroRW` porting, and
+  wire-compat golden tests.
+- **2026-12-12** — User settled doc 10's open testing decisions:
+  - Use the real engine (Option A) wherever reasonable.
+  - Don't share setup code with the JVM mid-tests. Mirror names and patterns when convenient, to ease a refactor once the backend is on Scala 3.
+  - jsdom first. The headless-browser tier is deferred; it's eventually wanted for the imported JS libraries.
+  - Fresh `data-test-*` selectors. Flag any hook that reaches beyond the new client (server-generated HTML, shared code, Twirl).
+  
+  Recorded in docs 10 and 13.
+- **2026-12-12** — Doc 13 phase 0.3 decided: the Scala 3 shared build is a separate project
+  (`querkiShared3Js`) over the same sources, not sbt-projectmatrix.
+- **2026-12-12** — Phase 1.3 decided:
+  - The new client lives at `/u2/` alongside `/u/`, with modern path-based routing instead of `#!` hashes.
+  - It moves into `/u/` when the old client is removed.
+  - The beta goes opt-in → opt-out → removal.
+
+  Old hash URLs are absorbed in the client (phase 3.1) and forwarded by a redirect during the beta. Wrote doc 14 and updated docs 13, 04 and 10. Findings:
+  - The server already half-uses path URLs (`thingRedirect`, `LinksEcot.thingUrl`).
+  - Relative links in content get hashified by the shared JS `MainDecorator`, which `querkiShared3Js` must exclude.
+  - frontroute's Calico line looks stale, so the router library is a phase 3 timebox.
+- **2026-12-12** — Phase 1 follow-ups:
+  - frontroute isn't a priority.
+  - `/c2/` is tentatively accepted for space-less pages.
+  - `/u2/` access: open while it's skeletal. From about phase 3 it's gated by a per-account flag that an admin sets with a new Console command (new doc 13 step 3.7). That flag will probably double as the phase 9.2 opt-in.
+  - Decided where the flag is stored: in the `UserSession` persisted `UserState`, alongside Skill Level. It's a new event plus a new tagged field. Verify that adding a field is safe with Kryo before implementing.
+- **2026-12-12** — Phase 4 accepted as written. Phase 5 decided:
+  - **Approach (a)**: hook the server-rendered edit controls, staying close to the current architecture and reworking it later.
+  - **Editing is its own lazy chunk.** It is never loaded for Anonymous, which is read-only.
+
+  So phase 5 became a proof of (a) plus lazy hook-up from viewed pages, rather than a bake-off.
+
+  Also recorded a post-project follow-up (doc 13, phase 11): real QL/QText editor support with distinct syntax coloring. That means Large Text and Function controls get parity only in this project.
+- **2026-12-12** — Phase 6 review:
+  - Drag-and-drop reorder is deferred until we get there (possibly both approaches side by side; mild lean to hand-rolled if it makes a good Calico abstraction).
+  - New doc 13 rule 8: evaluate each imported JS library when we reach it, and keep it if that's easy. Otherwise build our own Calico components at parity-or-better. Reinventing is more acceptable than it was in July.
+  - New rule 9: library-like code lives under `org.querki.*`, as an open-source candidate under a freer license, in a sub-namespace distinct from the old client's `org.querki` packages.
+
+  Updated doc 03 accordingly.
+- **2026-12-12** — Phases 7 and 8 accepted as written.
+- **2026-12-12** — Phase 9: users switch UIs through a new user-menu item next to the skill-level choice, in both the old and new clients. The plan stores the user's explicit choice (none / old / new) in `UserState`, with the default for "none" coming from server config. So the opt-in → opt-out flip is a config change, and an explicit "old" survives it. The old-client menu item is a deliberate, surgical exception to the isolation rule.
+- **Next natural step:** finish reviewing doc 13 with the user (phases 10–11, decisions table,
+  risks), then start phase 0.

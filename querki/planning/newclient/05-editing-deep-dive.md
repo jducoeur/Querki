@@ -306,6 +306,10 @@ editors; "Create another" → `create` + `evaluateQL("_edit")`.
    `EditInstancesPage`), or (b) change the API so the server returns structured editor *descriptors*
    and the client renders real Calico inputs. Recommendation: **start with (a)** to get editing
    working, evaluate (b) per control type later. This is the doc-04 decision point made concrete.
+   **Decided 2026-12-12: (a)**, staying as close as possible to the current architecture and
+   reworking toward something saner gradually afterwards. The edit code lives in its own lazy
+   chunk (doc 12, decision 3). Large Text and Function controls get straight parity only, since a
+   later project replaces them with a real QL/QText editor (doc 13, phase 11).
 2. **`propPath` is an unshared server contract** (`v-<propId>-<thingId>`). Preferred: lift the format
    into `querkiShared` so the server `FieldIds`, the old client, and the new client all share one
    definition (additive, de-risks the old client too — see doc 04 isolation note). The

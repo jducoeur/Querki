@@ -57,7 +57,8 @@ browser smoke tier** (below) for the genuinely visual/geometric handful.
 
 ### Optional second tier: headless browser smoke tests
 Reserve a *small* browser-based suite for the things jsdom can't cover (real layout, drag-drop
-geometry, visual regression). Two routes: run the same Scala.js suite under a real headless browser
+geometry, visual regression, and exercising the imported non-Scala JS libraries for real).
+Deferred for now (decision 3). Two routes: run the same Scala.js suite under a real headless browser
 via a Selenium/WebDriver `jsEnv` (e.g. headless Chrome), or a separate Playwright script. **Keep
 this tier minimal** — it is the slow, flakier path the philosophy warns against; jsdom carries the
 bulk. This is a later addition, not part of the initial harness.
@@ -100,8 +101,8 @@ pre-injected data, state inspection, and error injection (textbook Pt7 `FakeRqCl
 existing infra, and sidesteps emulator drift. **But build the transport seam from day one anyway**
 (it's good testable design per Pt7), so that **Option B becomes available as a fast inner-loop
 variant** for individual feature scenarios without paying the engine-boot cost. In other words: the
-seam is mandatory architecture; which backend a given run uses is a swappable choice. *(This A-vs-B
-default is the one genuine decision to confirm before building the harness.)*
+seam is mandatory architecture; which backend a given run uses is a swappable choice. *(Confirmed
+2026-12-12: Option A wherever reasonable. See "Decisions" below.)*
 
 ---
 
@@ -116,7 +117,7 @@ boots the engine once and sequences sub-suites (`BasicMidTests`, `ConvMidTests`,
 ClientScenario[A] = StateT[IO, UiState, A]   // UiState: mounted app, jsdom handles, captured API traffic, current user/space
 ```
 Combinators (sketch), all returning `IO`/`ClientScenario`, never sleeping:
-- **Navigation/driving**: `navigateTo(hash)`, `click(selector)`, `enterText(selector, s)`,
+- **Navigation/driving**: `navigateTo(path)`, `click(selector)`, `enterText(selector, s)`,
   `submit(form)` — dispatch real DOM events into the mounted Calico app.
 - **Awaiting** (determinism, Pt6): `awaitRendered` / `awaitSettled` — await the component's mount
   `IO` / a readiness `Signal`, **not** a timeout. (The old client already exposes a
@@ -125,8 +126,8 @@ Combinators (sketch), all returning `IO`/`ClientScenario`, never sleeping:
   `expectApiCall(ThingFunctions.getThingPage, …)` (against captured transport traffic),
   `expectFlash(...)`, `expectStatusLine(...)`.
 - **Server/world setup**: reuse the mid-harness vocabulary where it overlaps (create a user, create
-  a Space, seed Things) — ideally by *sharing* setup code with the JVM mid-tests, since both speak
-  the same `*Functions` API.
+  a Space, seed Things). Share names and patterns with the JVM mid-tests when convenient, not code
+  (decision 2).
 - **Error scenarios**: `expectingError[T]` like the existing harness.
 
 A scenario is a long for-comprehension ("dozens of interactions long"). `FullClientScenario`
@@ -179,7 +180,7 @@ These shape the architecture (cross-ref doc 04's environment/Signal model and do
   not-yet-real headless-browser-only paths. **Never** for laziness; track real gaps with tickets.
 - Edge cases a scenario genuinely can't drive → a **targeted unit test** (Pt2/Pt3 permit these for
   algorithms/data-structures/error paths: e.g. the QL/wikitext bits, the search boldface-by-position
-  logic, URL hash parsing) rather than a coverage-off.
+  logic, URL path parsing and old-hash absorption) rather than a coverage-off.
 - Adoption order (Pt5): start the floor at whatever the first scenarios achieve, **ratchet to 100**
   as the suite grows; **delete dead code** rather than exempting it (the rewrite is a great moment
   for this — e.g. the `???` placeholders and vestigial code noted in docs 05–08).
@@ -187,19 +188,34 @@ These shape the architecture (cross-ref doc 04's environment/Signal model and do
 ## What to reuse vs. discard from existing tests
 - **Discard** the old Scala.js client tests (decayed, incomplete — per the owner).
 - **Reuse the *shape*** of the JVM mid-harness (`TestOp`/`StateT`, `FullMidTests` single-boot,
-  `MidFuncDB` DB stubs) — and ideally **share the API-level setup vocabulary** between the JVM
-  mid-tests and the new client scenarios, since both drive the same `*Functions` API. The JVM
+  `MidFuncDB` DB stubs), and keep the **API-level setup vocabulary** parallel in names and
+  patterns with the JVM mid-tests, since both drive the same `*Functions` API (decision 2). The JVM
   mid-tests remain the home of **server-truth** assertions; the client scenarios own **UI-truth**.
 
 ---
 
-## Open decisions to confirm
-1. **Backend default: Option A (real engine, recommended) vs. Option B (emulator)** for the primary
-   suite. (Build the seam regardless.)
-2. Whether to **share scenario/setup code** between the JVM mid-tests and the JS client scenarios
-   (desirable, but cross-compiles the DSL — interacts with the Scala 3 plan, doc 09).
-3. How much of the **headless-browser smoke tier** to build initially (recommend: defer; jsdom
-   first).
-4. Whether to honor the existing **functional-test DOM-id contracts** (`#_pageRendered`, etc.) or
-   define fresh test selectors for the new client (recommend: fresh, with explicit `data-test-*`
-   hooks designed for testing).
+## Decisions (confirmed by the owner 2026-12-12)
+1. **Backend: Option A, the real engine, wherever reasonable.** Testing against the real engine
+   makes it less likely we miss client/server inconsistencies. We still build the transport seam,
+   and the fake transport stays available for cases where the real engine is unreasonable (a fast
+   inner loop, or a failure the engine can't be made to produce on demand). It is not a second
+   primary suite.
+2. **Sharing setup code with the JVM mid-tests: not a priority.** The Scala 2.13/3 split makes
+   it a nuisance. Instead, share **patterns and names when convenient**: mirror the `TestOp` shape
+   and reuse the mid-test vocabulary (names of setup operations, how sub-suites compose) where it
+   fits naturally. The aim is that when the backend eventually moves to Scala 3 (not soon), the
+   two harnesses can be refactored together without much pain. Don't bend either side to force it.
+3. **jsdom first; the headless-browser tier is deferred.** We'll eventually want it, mainly to
+   exercise the imported non-Scala JS libraries for real, but that's a minor consideration for now.
+4. **Fresh test selectors for the new client** (explicit `data-test-*` hooks), not the old
+   functional tests' DOM-id contracts. **Flag any place where adding hooks reaches beyond the new
+   client's own code**, because there it has broader impact. Known candidates:
+   - **Server-generated HTML.** Some markup the new client displays is built on the server
+     (rendered Wikitext/QL output, and the editor controls the server emits; see doc 05 and the
+     server-HTML decision in doc 13, phase 5). Hooks there would change what the old client and
+     `/raw` pages receive too. Harmless extra attributes, but a server change, so review it as one.
+   - **Shared code** (`querkiShared`, e.g. `qtext` rendering), which both clients and the server
+     use.
+   - **Twirl entry pages**, if the new client's page shares a template with the old one.
+   Prefer selecting server-generated content by its existing structure or classes when that's
+   stable enough. Add hooks there only when it isn't, and note each one in the progress log.

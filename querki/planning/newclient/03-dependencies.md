@@ -81,7 +81,11 @@ sbt-web-scalajs) and wraps several in typed facades. Status for the rewrite:
    not all at once.
 2. **The unmaintained/risky stack is: jQuery-FileUpload (photos), MarcoPolo+manifest (tag
    autocomplete), jstree (trees), moment (dates), raty (ratings).** Each needs a deliberate
-   replacement decision; the photos/upload chain is the heaviest.
+   replacement decision; the photos/upload chain is the heaviest. *Update 2026-12-12:* each is
+   decided when the implementation reaches it. Keeping one is fine if that's easy, but building
+   our own Calico components is now welcome if they reach parity-or-better. That's a shift from
+   July's reluctance to reinvent. Reusable components go under `org.querki.*` as open-source
+   candidates (doc 13, rules 8–9).
 3. **Bootstrap 3** is pervasive and EOL but low-risk to keep short-term; a CSS framework decision
    can be deferred but should be on the radar (it affects every page's markup). **Decided
    2026-12-07:** keep BS3 for the rewrite; upgrade to a current Bootstrap or switch to something like

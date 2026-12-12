@@ -31,7 +31,7 @@ and the JS client scenarios is affected by the same cross-version constraints.
 Aligned with the owner's stated preference for incremental upgrades and additive/isolating changes
 (docs 04, memory):
 
-1. **Bump `querkiShared` + server from 2.12 → 2.13 first.** This is a *much* smaller, well-trodden
+1. **(DONE by 2026-12-07; master is on 2.13.18.)** **Bump `querkiShared` + server from 2.12 → 2.13 first.** This is a *much* smaller, well-trodden
    upgrade than →3, and it's the enabling step for everything else: 2.13 has good `-Xsource:3`, so
    shared source can be made to compile cleanly under both 2.13 and 3. *(This is a modest server
    change — exactly the kind doc 04 sanctions when it serves the isolation goal: it lets the shared
