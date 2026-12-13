@@ -1,6 +1,5 @@
 package querki.qtext
 
-import language.postfixOps
 import util.parsing.combinator.RegexParsers
 import collection.SortedMap
 
@@ -261,7 +260,7 @@ trait BaseParsers extends RegexParsers {
    */
 //    def xmlAttrVal:Parser[String] = '"' ~> ((not('"') ~> aChar)*) <~ '"' ^^ {'"' + _.mkString + '"'}
   def xmlAttrVal: Parser[String] = oneOf(Set('"', '\'')) >> { delim =>
-    ((not(delim) ~> aChar) *) ~ delim ^^ {
+    ((not(delim) ~> aChar).*) ~ delim ^^ {
       case v ~ delim => {
         val content = v.mkString
         if (content.toLowerCase().startsWith("javascript:"))
@@ -278,7 +277,7 @@ trait BaseParsers extends RegexParsers {
    */
   val dataNameRanges: SortedMap[Char, Char] = SortedMap('A' -> 'Z', 'a' -> 'z', '0' -> '9')
 
-  def dataAttrName: Parser[String] = "data-" ~ (ranges(dataNameRanges) *) ^^ {
+  def dataAttrName: Parser[String] = "data-" ~ (ranges(dataNameRanges).*) ^^ {
     case prefix ~ name => prefix + name.mkString
   }
 
@@ -320,7 +319,7 @@ trait BaseParsers extends RegexParsers {
    *  unifying the architecture with the markup side, and decorating the resulting Tags as necessary.
    */
   def xmlStartOrEmptyTag: Parser[String] =
-    '<' ~> xmlName ~ ((xmlAttr | anchorTargetHack | selfTargetHack) *) ~ ows ~ (">" | "/>") ^^ {
+    '<' ~> xmlName ~ ((xmlAttr | anchorTargetHack | selfTargetHack).*) ~ ows ~ (">" | "/>") ^^ {
       case name ~ attrs ~ w ~ e => {
         val allAttrs = {
           if (name.toLowerCase() == "a") {

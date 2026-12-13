@@ -1,6 +1,5 @@
 package querki.qtext
 
-import language.postfixOps
 import scala.util.parsing.combinator.Parsers
 import scala.collection.mutable.{ArrayBuffer, HashMap}
 import scala.util.parsing.input.{Position, Reader}
@@ -9,6 +8,8 @@ import scala.util.parsing.input.{Position, Reader}
  * A Reader for reading whole Strings as tokens.
  * Used by the Tokenizer to parse whole lines as one Element.
  */
+// Scala 3 makes apply() and copy() private here, matching the constructor. Nothing calls them, so that's harmless:
+@annotation.nowarn("msg=are copied from the case class constructor")
 case class LineReader private (
   val lines: Seq[String],
   val lineCount: Int
@@ -211,14 +212,14 @@ class LineTokenizer(val deco: Decorator) extends Parsers {
    * Parses tokens that may occur inside a block. Works like the normal token parser except that
    * it does not check for link definitions and verbatim XML.
    */
-  def innerTokens(lookup: Map[String, LinkDefinition]): Parser[MarkdownLineReader] = phrase(lineToken *) ^^ {
+  def innerTokens(lookup: Map[String, LinkDefinition]): Parser[MarkdownLineReader] = phrase(lineToken.*) ^^ {
     case ts => new MarkdownLineReader(ts, lookup)
   }
 
   /**
    * Parses first level line tokens, i.e. Markdown lines, XML chunks and link definitions.
    */
-  def tokens: Parser[MarkdownLineReader] = phrase((preprocessToken | lineToken) *) ^^ { case ts =>
+  def tokens: Parser[MarkdownLineReader] = phrase((preprocessToken | lineToken).*) ^^ { case ts =>
     val lines = new ArrayBuffer[MarkdownLine]()
     val lookup = new HashMap[String, LinkDefinition]()
     for (t <- ts) {

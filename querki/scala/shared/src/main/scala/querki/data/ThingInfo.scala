@@ -1,6 +1,6 @@
 package querki.data
 
-import upickle.default.{macroRW, ReadWriter => RW}
+import upickle.default.{macroRW, readwriter, ReadWriter => RW}
 
 import models.{Kind, Wikitext}
 import querki.core.NameUtils
@@ -15,7 +15,10 @@ case class TID(val underlying: String) extends AnyVal {
 }
 
 object TID {
-  implicit val rw: RW[TID] = macroRW
+  // Hand-written rather than macroRW, because Scala 3's upickle can't derive value classes. This produces the
+  // same wire format that macroRW does in Scala 2: {"underlying":"..."}. (Checked by the golden tests.)
+  implicit val rw: RW[TID] =
+    readwriter[Map[String, String]].bimap[TID](tid => Map("underlying" -> tid.underlying), m => TID(m("underlying")))
 }
 
 /**
@@ -29,7 +32,9 @@ case class TOID(underlying: String) extends AnyVal {
 object TOID {
   def apply(thing: BasicThingInfo): TOID = TOID(thing.oid.underlying)
 
-  implicit val rw: RW[TOID] = macroRW
+  // Hand-written for the same reason as TID's:
+  implicit val rw: RW[TOID] =
+    readwriter[Map[String, String]].bimap[TOID](toid => Map("underlying" -> toid.underlying), m => TOID(m("underlying")))
 }
 
 sealed trait BasicThingInfo {

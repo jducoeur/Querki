@@ -33,7 +33,8 @@ run_sbt_tests() {
   mkdir -p target/test-logs
   info "Running sbt $alias (full log: $log)"
   sbt -batch "$alias" >"$log" 2>&1 || rc=$?
-  grep -E '\*\*\* FAILED|\*\*\* ABORTED|Tests: succeeded|All tests passed|TESTS? FAILED|\[error\] (Failed|Error during)' "$log" | sed 's/^/  /' || true
+  # "Passed: Total" is munit's summary line (the golden tests in scala/golden); the rest are ScalaTest's:
+  grep -E '\*\*\* FAILED|\*\*\* ABORTED|Tests: succeeded|All tests passed|Passed: Total|TESTS? FAILED|\[error\] (Failed|Error during)' "$log" | sed 's/^/  /' || true
   if ((rc != 0)); then
     die "sbt $alias failed (exit $rc); see $log"
   fi

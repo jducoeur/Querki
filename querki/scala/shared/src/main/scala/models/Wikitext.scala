@@ -135,7 +135,7 @@ case class QWikitext(wiki: String) extends Wikitext {
   ): Wikitext =
     QWikitext(wiki + (if (insertNewline) "\n" else "") + otherWiki)
 
-  def contents = Vector(this)
+  def contents: Seq[Wikitext] = Vector(this)
   def toComposite() = CompositeWikitext(Vector(this))
 }
 
@@ -166,7 +166,7 @@ case class HtmlWikitextImpl(str: String) extends Wikitext {
   def internal = str
   def plaintext = str
   val keepRaw = true
-  def contents = Vector(this)
+  def contents: Seq[Wikitext] = Vector(this)
   def toComposite() = CompositeWikitext(Vector(this))
 }
 
@@ -273,7 +273,7 @@ case class CompositeWikitext(contents: Vector[Wikitext]) extends Wikitext {
   def strip = DisplayText(process(transformStrip, true))
   def displayWith(trans: TransformWrapper) = DisplayText(process({ str => trans(str, this) }, trans.ignoreRaw))
   def plaintext = process(str => str)
-  def internal = throw new Exception("Nothing should be calling CompositeWikitext.internal!")
+  def internal: String = throw new Exception("Nothing should be calling CompositeWikitext.internal!")
 
   val keepRaw = false
 

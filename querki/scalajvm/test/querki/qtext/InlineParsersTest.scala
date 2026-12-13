@@ -210,11 +210,11 @@ class InlineParsersTest extends AnyFlatSpec with Matchers with InlineParsers wit
 //    }
 //
 //    it should "allow inline xml and escape its parameters" in {
-//        runSucceedingParsingTests(inline(Map()), xmlInlineTests)
+//        runSucceedingParsingTests(inlineText(Map()), xmlInlineTests)
 //    }
 
   it should "parse mixed inline cases" in {
-    runSucceedingParsingTests(inline(Map()), mixedTests)
+    runSucceedingParsingTests(inlineText(Map()), mixedTests)
   }
 
   val ld1 = new LinkDefinition("id", "http://www.example.com", Some("Title"))
@@ -234,7 +234,7 @@ class InlineParsersTest extends AnyFlatSpec with Matchers with InlineParsers wit
   }
 
   it should "resolve reference links" in {
-    val p = inline(map)
+    val p = inlineText(map)
     apply(p, "[text][id]") should equal(
       """<a href="http://www.example.com" title="Title" rel="nofollow" target="_blank">text</a>"""
     )
@@ -264,7 +264,7 @@ class InlineParsersTest extends AnyFlatSpec with Matchers with InlineParsers wit
   }
 
   it should "resolve reference images" in {
-    val p = inline(map)
+    val p = inlineText(map)
     apply(p, "![text][id]") should equal("""<img src="http://www.example.com" alt="text" title="Title" />""")
     apply(p, "![text] [id]") should equal("""<img src="http://www.example.com" alt="text" title="Title" />""")
     apply(p, "![id][]") should equal("""<img src="http://www.example.com" alt="id" title="Title" />""")
@@ -278,13 +278,13 @@ class InlineParsersTest extends AnyFlatSpec with Matchers with InlineParsers wit
   }
 
   it should "handle all inline cases with the inline replacer" in {
-    runSucceedingParsingTests(inline(Map()), allInlineTests)
+    runSucceedingParsingTests(inlineText(Map()), allInlineTests)
     val concatTests = for {
       (a1, a2) <- allInlineTests
       (b1, b2) <- allInlineTests
       (c1, c2) <- allInlineTests
     } yield (a1 + " " + b1 + " " + c1, a2 + " " + b2 + " " + c2);
 
-    runSucceedingParsingTests(inline(Map()), concatTests)
+    runSucceedingParsingTests(inlineText(Map()), concatTests)
   }
 }

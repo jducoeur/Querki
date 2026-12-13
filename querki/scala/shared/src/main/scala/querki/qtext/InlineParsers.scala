@@ -1,7 +1,5 @@
 package querki.qtext
 
-import language.postfixOps
-
 import querki.util.XmlEscape
 
 /**
@@ -178,7 +176,7 @@ trait InlineParsers extends BaseParsers {
   /**
    * Parser for inline markdown, always consumes all input, returns the resulting HTML.
    */
-  def inline(m: LinkMap): Parser[String] = (oneInline(new InlineContext(m)) *) ^^ { _.mkString }
+  def inlineText(m: LinkMap): Parser[String] = (oneInline(new InlineContext(m)).*) ^^ { _.mkString }
 
   ///////////////////////////////////////////////////////////
   //   Inline Elements:                                    //
@@ -196,7 +194,7 @@ trait InlineParsers extends BaseParsers {
    * or double backticks ("``").
    */
   val code: Parser[String] =
-    ((("``" ~> ((not("``") ~> aChar) +) <~ "``") ^^ { _.mkString }) |
+    ((("``" ~> ((not("``") ~> aChar).+) <~ "``") ^^ { _.mkString }) |
       ('`' ~> markdownText(Set('`'), false) <~ '`')) ^^ {
       c => deco.decorateCode(c.mkString)
     }
@@ -251,7 +249,7 @@ trait InlineParsers extends BaseParsers {
    * Inline markdown in a link. Like normal inline stuff but stops when it reaches a closing square bracket.
    */
   def linkInline(ctx: InlineContext): Parser[String] = //( (not(']') ~> oneInline(ctx.addTag("a")))* ) ^^ {_.mkString}
-    ((markdownText(specialLinkInlineChars, true) | elementParsers(ctx) | ((not(']') ~> aChar))) *) ^^ { _.mkString }
+    ((markdownText(specialLinkInlineChars, true) | elementParsers(ctx) | ((not(']') ~> aChar))).*) ^^ { _.mkString }
 
   /**
    * We parse everything as a link/img url until we hit whitespace or a closing brace.
@@ -264,7 +262,7 @@ trait InlineParsers extends BaseParsers {
    * ends or not.
    */
   val title: Parser[Option[String]] =
-    opt('"' ~> ((markdownText(Set('"'), true) ~ opt(not('"' ~ ows ~ ')') ~> aChar)) *) <~ '"') ^^ {
+    opt('"' ~> ((markdownText(Set('"'), true) ~ opt(not('"' ~ ows ~ ')') ~> aChar)).*) <~ '"') ^^ {
       case None => None
       case Some(chunks) => {
         val result = new StringBuilder()
@@ -340,7 +338,7 @@ trait InlineParsers extends BaseParsers {
     ctx: InlineContext
   ): Parser[String] =
     (limiter ~ not(ws)) ~>
-      (spanInline((not(lookbehind(Set(' ', '\t', '\n'))) ~ limiter), ctx) +) <~
+      (spanInline((not(lookbehind(Set(' ', '\t', '\n'))) ~ limiter), ctx).+) <~
       limiter ^^ {
         _.mkString
       }
@@ -410,7 +408,7 @@ trait InlineParsers extends BaseParsers {
    */
   def classSpan(ctx: InlineContext): Parser[String] = {
     """\{\{ *""".r ~ """[\w\-]*""".r ~ """ *:""".r ~
-      (spanInline("}}", ctx) +) ~
+      (spanInline("}}", ctx).+) ~
       "}}" ^^ {
         case start ~ className ~ end ~ content ~ close => deco.decorateClassSpan(className, content.mkString)
       }
@@ -422,7 +420,7 @@ trait InlineParsers extends BaseParsers {
   def applyInline(
     s: String,
     m: LinkMap
-  ) = apply(inline(m), s)
+  ) = apply(inlineText(m), s)
 
   /**
    * Escapes the given string so it it can be embedded in xml.

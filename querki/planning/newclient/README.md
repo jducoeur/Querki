@@ -170,5 +170,12 @@ Keep this updated so work can resume after a quota refresh.
   Updated doc 03 accordingly.
 - **2026-12-12** — Phases 7 and 8 accepted as written.
 - **2026-12-12** — Phase 9: users switch UIs through a new user-menu item next to the skill-level choice, in both the old and new clients. The plan stores the user's explicit choice (none / old / new) in `UserState`, with the default for "none" coming from server config. So the opt-in → opt-out flip is a config change, and an explicit "old" survives it. The old-client menu item is a deliberate, surgical exception to the isolation rule.
-- **Next natural step:** finish reviewing doc 13 with the user (phases 10–11, decisions table,
-  risks), then start phase 0.
+- **2026-12-12** — User approved the plan and opened the `client2` branch. **Phase 0 implemented** (details in doc 13's phase 0 *Outcome* notes):
+  - New `querkiShared3Js` project (`scala/js3`, Scala 3.3.7 + Scala.js) compiles all the shared code.
+  - `-Xsource:3` is on for the 2.13 shared build. Fixes: postfix parser ops, three override types, and two `@nowarn`s.
+  - `TID`/`TOID` got hand-written picklers. They were the only `macroRW` sites Scala 3 couldn't derive.
+  - `inline` renamed to `inlineText`.
+  - New `scala/golden` munit suites run on both builds and agree: 24 wire-format cases captured from 2.13 before any pickler change, plus 13 QText-rendering cases. They're part of `utst` now.
+  - **Deviation:** the server and old client stay on parser-combinators 1.1.2, because Play 2.8/anorm/ssl-config pin it. Only the Scala 3 build uses 2.4.0, and the QText golden tests guard the split. As a result, phase 0 needs no server release.
+  - The autowire `Request` golden case moves to phase 2.3.
+- **Next natural step:** phase 1 (skeleton + lazy-loading proof of concept).

@@ -1,6 +1,5 @@
 package querki.qtext
 
-import language.postfixOps
 import util.parsing.combinator.{Parsers}
 
 /**
@@ -404,12 +403,12 @@ trait BlockParsers extends Parsers {
   /**
    * accepts zero or more empty lines
    */
-  def optEmptyLines: Parser[List[MarkdownLine]] = emptyLine *
+  def optEmptyLines: Parser[List[MarkdownLine]] = emptyLine.*
 
   /**
    * accepts one or more empty lines
    */
-  def emptyLines: Parser[List[MarkdownLine]] = emptyLine +
+  def emptyLines: Parser[List[MarkdownLine]] = emptyLine.+
 
   /**
    * returns the current link lookup from the reader
@@ -454,7 +453,7 @@ trait BlockParsers extends Parsers {
   /**
    * parses a code block
    */
-  def codeBlock: Parser[CodeBlock] = line(classOf[CodeLine]) ~ ((optEmptyLines ~ line(classOf[CodeLine])) *) ^^ {
+  def codeBlock: Parser[CodeBlock] = line(classOf[CodeLine]) ~ ((optEmptyLines ~ line(classOf[CodeLine])).*) ^^ {
     case l ~ pairs => new CodeBlock(l :: pairs.map({ case (a ~ b) => a ++ List(b) }).flatten)
   }
 
@@ -468,7 +467,7 @@ trait BlockParsers extends Parsers {
    */
   def fencedCodeBlock: Parser[FencedCodeBlock] =
     (line(classOf[ExtendedFencedCode]) | line(classOf[FencedCode])) ~
-      (notLine(classOf[FencedCode]) *) ~
+      (notLine(classOf[FencedCode]).*) ~
       opt(line(classOf[FencedCode])) ^^ {
         case (start: ExtendedFencedCode) ~ lines ~ _ => new FencedCodeBlock(start.languageFormat, lines)
         case _ ~ lines ~ _                           => new FencedCodeBlock("", lines)
@@ -488,7 +487,7 @@ trait BlockParsers extends Parsers {
    * a consecutive block of paragraph lines
    *  returns the content of the matched block wrapped in <p> tags
    */
-  def paragraph: Parser[Paragraph] = lookup ~ flags ~ (line(classOf[OtherLine]) +) ~ (emptyLine *) ^^ {
+  def paragraph: Parser[Paragraph] = lookup ~ flags ~ (line(classOf[OtherLine]).+) ~ (emptyLine.*) ^^ {
     case lu ~ lf ~ ls ~ empties => new Paragraph(ls, lu, lf, empties)
   }
 
@@ -499,7 +498,7 @@ trait BlockParsers extends Parsers {
   def blockquoteFragment: Parser[List[MarkdownLine]] =
     line(classOf[BlockQuoteLine]) ~ ((line(classOf[BlockQuoteLine]) | line(
       classOf[OtherLine]
-    )) *) ~ (optEmptyLines) ^^ {
+    )).*) ~ (optEmptyLines) ^^ {
       case l ~ ls ~ e => (l :: ls ++ e)
     }
 
@@ -508,14 +507,14 @@ trait BlockParsers extends Parsers {
    * followed by more blockquote lines, paragraph lines following blockqoute lines
    * and may be interspersed with empty lines
    */
-  def blockquote: Parser[Blockquote] = lookup ~ (blockquoteFragment +) ^^ {
+  def blockquote: Parser[Blockquote] = lookup ~ (blockquoteFragment.+) ^^ {
     case lu ~ fs => new Blockquote(fs.flatten, lu)
   }
 
   /**
    * parses a list of lines that may make up the body of a list item
    */
-  def itemLines: Parser[List[MarkdownLine]] = ((line(classOf[CodeLine]) | line(classOf[OtherLine])) *)
+  def itemLines: Parser[List[MarkdownLine]] = ((line(classOf[CodeLine]) | line(classOf[OtherLine])).*)
 
   /**
    * The continuation of a list item:
@@ -531,7 +530,7 @@ trait BlockParsers extends Parsers {
    * parses an item in an unsorted list
    */
   def uItem: Parser[ListItem] =
-    lookup ~ line(classOf[UItemStartLine]) ~ itemLines ~ (itemContinuation *) ~ optEmptyLines ^^ {
+    lookup ~ line(classOf[UItemStartLine]) ~ itemLines ~ (itemContinuation.*) ~ optEmptyLines ^^ {
       case lu ~ s ~ ls ~ cs ~ e => new ListItem(s :: ls ++ cs.flatten ++ e, lu)
     }
 
@@ -539,7 +538,7 @@ trait BlockParsers extends Parsers {
    * parses an item in a sorted list
    */
   def oItem: Parser[ListItem] =
-    lookup ~ line(classOf[OItemStartLine]) ~ itemLines ~ (itemContinuation *) ~ optEmptyLines ^^ {
+    lookup ~ line(classOf[OItemStartLine]) ~ itemLines ~ (itemContinuation.*) ~ optEmptyLines ^^ {
       case lu ~ s ~ ls ~ cs ~ e => new ListItem(s :: ls ++ cs.flatten ++ e, lu)
     }
 
@@ -547,24 +546,24 @@ trait BlockParsers extends Parsers {
    * parses an item in a definition list
    */
   def dItem: Parser[ListItem] =
-    lookup ~ line(classOf[DItemStartLine]) ~ itemLines ~ (itemContinuation *) ~ optEmptyLines ^^ {
+    lookup ~ line(classOf[DItemStartLine]) ~ itemLines ~ (itemContinuation.*) ~ optEmptyLines ^^ {
       case lu ~ s ~ ls ~ cs ~ e => new ListItem(s :: ls ++ cs.flatten ++ e, lu)
     }
 
   /**
    * parses an unordered list
    */
-  def uList: Parser[UList] = (uItem +) ^^ { new UList(_) }
+  def uList: Parser[UList] = (uItem.+) ^^ { new UList(_) }
 
   /**
    * parses an ordered list
    */
-  def oList: Parser[OList] = (oItem +) ^^ { new OList(_) }
+  def oList: Parser[OList] = (oItem.+) ^^ { new OList(_) }
 
   /**
    * parses a definition list
    */
-  def dList: Parser[DList] = (dItem +) ^^ { new DList(_) }
+  def dList: Parser[DList] = (dItem.+) ^^ { new DList(_) }
 
   ///////////////////////////////////////////////////////////////
   /////////////////// high level processing /////////////////////
@@ -611,7 +610,7 @@ trait BlockParsers extends Parsers {
   /**
    * a markdown parser
    */
-  def markdown: Parser[List[MarkdownBlock]] = optEmptyLines ~> (outerBlock *)
+  def markdown: Parser[List[MarkdownBlock]] = optEmptyLines ~> (outerBlock.*)
 
   /**
    * Generic apply method to run one of our pasers on the given input.
@@ -629,7 +628,7 @@ trait BlockParsers extends Parsers {
   /**
    * parses all blocks from the given reader
    */
-  def applyBlocks(in: MarkdownLineReader): List[MarkdownBlock] = apply((optEmptyLines ~> (innerBlock *)), in)
+  def applyBlocks(in: MarkdownLineReader): List[MarkdownBlock] = apply((optEmptyLines ~> (innerBlock.*)), in)
 
   /**
    * Generic apply method to test a single parser

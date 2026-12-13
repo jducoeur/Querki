@@ -25,7 +25,21 @@
       "Bash(mise run deploy test*)",
       "Bash(mise run utst*)",
       "Bash(mise run ftst*)",
-      "Bash(mise run check-version*)"
+      "Bash(mise run check-version*)",
+      "Read(//Users/jducoeur/IdeaProjects/Querki/**)",
+      "Edit(//Users/jducoeur/IdeaProjects/Querki/**)",
+      "Write(//Users/jducoeur/IdeaProjects/Querki/**)",
+      "Bash(cat *)",
+      "Bash(head *)", 
+      "Bash(tail *)", 
+      "Bash(sed -n *)",
+      "Bash(wc *)", 
+      "Bash(sort *)", 
+      "Bash(uniq *)", 
+      "Bash(find *)",
+      "Bash(git branch*)", 
+      "Bash(git grep *)",
+      "Bash(sbt -batch *)"
     ],
     "ask": [
       "Bash(docker compose down*)",
@@ -41,7 +55,13 @@
       "Read(~/.aws/credentials)",
       "Bash(aws secretsmanager get-secret-value*)",
       "Bash(git commit *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(* *localsecrets*)", 
+      "Bash(* *aws_creds*)",
+      "Bash(find * -delete*)", 
+      "Bash(find * -exec*)",
+      "Edit(**/localsecrets*.conf)", 
+      "Write(**/localsecrets*.conf)"
     ]
   }
 }

@@ -15,6 +15,8 @@ Inside `querki/`:
 - `scalajvm/` — Play 2.8 server (project `querkiServer`). Source in `app/`, tests in `test/`, config in `conf/`.
 - `scalajs/` — Scala.js browser client (project `querkiClient`). Compiles to JS that the Play server serves.
 - `scala/` — sbt-crossproject `querkiShared` with `shared/`, `jvm/`, `js/` source roots. Anything needed on both sides (client ↔ server API traits, QL text parser, data models like `OID`, `Kind`, `Wikitext`) lives here.
+  - **These sources are also compiled by Scala 3**: project `querkiShared3Js` (`scala/js3/`, Scala.js) reads `shared/` and `js/` for the new Calico client. Shared code must therefore compile under both Scala 2.13 and Scala 3. `-Xsource:3` is on for the 2.13 build to flag incompatibilities.
+  - `scala/golden/` holds munit wire-format and QText-rendering golden tests, run on both builds. Never "fix" a failing golden test by editing its expectation. A failure means the server and the new client disagree on the wire.
 - `project/` — sbt plugins and build meta. sbt version is pinned in `project/build.properties` (1.10.11).
 - `mise-tasks/` + `scripts/release-lib.sh` + `mise.toml` — the build / run / release / deploy tasks (see below).
 - `local/` — `docker-compose.yml` for local infrastructure: Cassandra 4.1 plus ministack (a local AWS Secrets Manager emulator).
@@ -24,22 +26,28 @@ Inside `querki/`:
 
 Current versions: Scala `2.13.18`, Akka `2.6.21`, Play `2.8.22`, Scala.js `1.20.2`, `akka-persistence-cassandra` `1.0.1`. Target JDK is **Java 11** (`eclipse-temurin:11-jre-jammy` in Docker; `corretto-11` via mise locally). MySQL is **8.4** (RDS in Test and Prod). Many dependency versions are constrained by transitive dependencies, and `TODO` comments in `build.sbt` record what blocks each upgrade — treat version bumps as non-trivial, and step through them incrementally.
 
-## Files to Never Read
+## Secrets: Files to Never Read
 
-**Anything ignored by git is private and should not be read.** The top-level `.gitignore` is where to check. Most importantly:
+**Never read secrets or credentials files.** They are denied in `querki/.claude/settings.json`, and that deny list is the source of truth:
 
 - `querki/localsecrets.conf`, `querki/localsecrets.cass3.conf`, `querki/localsecrets.cass4.conf` — contain real secrets
-- `querki/aws_creds`
-- `*.db`, `logs/`, `target/`, `tmp/`, `testdb/`, `querki/journal/`, `querki/snapshots/`, `project/project/`, `play-fork-run.sbt`, `sbt-ui.sbt`, `local.sbt`
+- `querki/aws_creds`, and `~/.aws/credentials`
+- Don't fetch secret values from AWS Secrets Manager either (`aws secretsmanager get-secret-value`).
 
-`querki/tmp/` is also where the user typically drops scratch files for a debugging session — boot logs, CloudWatch exports (e.g. `LoadGoodSpace.txt`, `LoadBadSpace.txt`, `bootlog.txt`). Those *are* fine to read when the user points at them; just treat them as throwaways and don't refer back to them in later sessions.
+Being in `.gitignore` does *not* make a file off-limits. Most ignored files are generated output or local scratch, and those are fine to read when useful. That includes:
+- `target/`, for example the full test logs that `mise run utst` / `ftst` write to `target/test-logs/`;
+- `logs/`;
+- local persistence data (`querki/journal/`, `querki/snapshots/`, `testdb/`, `*.db`);
+- personal sbt files (`local.sbt` and the like).
+
+`querki/tmp/` is where the user typically drops scratch files for a debugging session — boot logs, CloudWatch exports (e.g. `LoadGoodSpace.txt`, `LoadBadSpace.txt`, `bootlog.txt`). Those *are* fine to read when the user points at them; just treat them as throwaways and don't refer back to them in later sessions.
 
 ## Build, Run, Test
 
 All from `./querki/`:
 
 - `sbt compile` — builds server + client + shared together. The `querkiServer` project `.aggregate`s the Scala.js client, so a plain `compile` in `querkiServer` builds everything.
-- `sbt utst` — **unit tests** (command alias). Runs `querkiServer/testOnly` excluding tests tagged `org.scalatest.tags.Slow`. This is the fast, in-process test suite. `mise run utst` wraps it, writing the full log to `target/test-logs/utst.log` and printing just the summary.
+- `sbt utst` — **unit tests** (command alias). Runs the shared golden tests on both builds (`querkiShared/test`, `querkiShared3Js/test` on Node), then `querkiServer/testOnly` excluding tests tagged `org.scalatest.tags.Slow`. This is the fast, in-process test suite. `mise run utst` wraps it, writing the full log to `target/test-logs/utst.log` and printing just the summary.
 - `sbt ftst` — **scenario ("mid") + functional tests** (command alias). Runs only tests tagged `Slow`. Requires `QUERKI_ENV=scenario` (already set via `Test / envVars` in `build.sbt`) and uses `conf/application.test.conf`. `mise run ftst` wraps it the same way.
 - Use `sbt -batch <task>` for one-shot invocations.
 - **Coverage:** sbt-scoverage is in the build with `coverageFailOnMinimum := true`. The floors (`coverageMinimumStmtTotal` / `coverageMinimumBranchTotal` in `build.sbt`) are currently low and meant to ratchet upward toward 100; the old client's packages are excluded from coverage until the client rewrite.

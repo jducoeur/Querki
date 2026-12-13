@@ -175,6 +175,8 @@ case class ParseFlag(
  * It extends a Reader for MarkdownLines and allows us to add the said map to the parsing context.
  * This is basically a modification of the parser monad's state.
  */
+// Scala 3 makes apply() and copy() private here, matching the constructor. Nothing calls them, so that's harmless:
+@annotation.nowarn("msg=are copied from the case class constructor")
 case class MarkdownLineReader private (
   val linesIn: Seq[MarkdownLine],
   val lookup: Map[String, LinkDefinition],

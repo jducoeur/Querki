@@ -66,11 +66,36 @@ Things have moved since the June planning:
 
 Groundwork that ships with the *current* product. None of it changes runtime behavior.
 
+**Status (2026-12-12): implemented on the `client2` branch.** How it actually went, per step, is
+noted in *Outcome* lines below. In summary:
+- the shared code compiles under Scala 3 for Scala.js, in a new `querkiShared3Js` project
+  (`scala/js3`);
+- the 2.13 shared code compiles cleanly under `-Xsource:3`;
+- golden tests in `scala/golden` run on both builds as part of `utst`, and agree.
+
 0.1 **Upgrade scala-parser-combinators 1.1.2 → 2.x** in shared (JVM + JS). Fix the (usually
     small) API fallout in `qtext/LineTokenizer` and `LineParsers`. Check with `utst` + `ftst` and
     a local smoke run. Server-visible, so it ships as its own release.
+    *Outcome: not possible on the server side.* Play 2.8.22, anorm 2.7.0 and ssl-config 0.4.3
+    all depend on 1.1.2, and 2.x isn't binary-compatible, so sbt refuses the eviction. Instead:
+    - the server and old client **stay on 1.1.2** (with a `build.sbt` TODO to bump with the next
+      Play upgrade);
+    - `querkiShared3Js` uses **2.4.0**;
+    - the shared parser sources compile unchanged against both;
+    - a **QText rendering golden test** (`scala/golden/.../QTextRenderingTests`) checks that the
+      two versions render identically. They do, for the current samples.
+
+    This means no server release is needed for phase 0. If a QText rendering difference ever
+    shows up between server and new client, look at this version split first.
 0.2 **Turn on `-Xsource:3`** for shared code and fix what it flags (wildcard types, auto-tupling,
     etc.). Mechanical; `-Xfatal-warnings` keeps us honest.
+    *Outcome:* it's on for `querkiShared` (JVM + JS). The fixes:
+    - postfix parser operators (`p *`, `p +`) rewritten as `p.*` / `p.+`, and the `postfixOps`
+      imports dropped;
+    - explicit types on three overrides whose inferred type changes in Scala 3 (`Wikitext.contents`
+      is now declared `Seq[Wikitext]`; `CompositeWikitext.internal` is `String`);
+    - `@nowarn` on two private-constructor case classes, whose `apply`/`copy` become private in
+      Scala 3 (unused, so harmless).
 0.3 **Add a Scala 3, JS-only build of the shared code.** We can't simply `crossScalaVersions` the
     existing project: one build needs shared at 2.13 (server + old client) *and* at 3 (new client)
     at the same time. **Decided 2026-12-12:** a plain second project definition over the **same
@@ -79,16 +104,40 @@ Groundwork that ships with the *current* product. None of it changes runtime beh
     needs, carrying none of the existing project's baggage. Leave autowire out of its deps.
     **Exclude `scala/js/.../qtext/MainDecorator.scala`**: it turns relative links into `#!`
     hashes for the old client. The new client supplies its own (doc 14).
+    *Outcome:* `querkiShared3Js` lives at `scala/js3` and is built with Scala 3.3.7 (the LTS line)
+    and Scala.js. It reads `scala/shared` and `scala/js` (minus that `MainDecorator`) plus its own
+    `scala/js3`, which holds a neutral `MainDecorator`. Its deps are upickle, scalatags, fastparse
+    and parser-combinators 2.4.0. It isn't aggregated into the server, so it only builds when asked
+    for (or via `utst`).
 0.4 **Get all 135 `macroRW` sites compiling under upickle for Scala 3.** Fix the sealed-trait /
     `.type` singleton cases flagged in docs 05/06. Decide whether the vendored `shocon` needs to be
     in the Scala 3 build at all; if the client doesn't use it, exclude it there.
+    *Outcome:* much smaller than feared. Scala 3's upickle derived every `macroRW` site except
+    the two **value classes**, `TID` and `TOID`. Those now have hand-written picklers in shared code,
+    producing the same `{"underlying":...}` JSON. Other Scala 3-only fixes:
+    - `InlineParsers.inline` renamed to `inlineText`, since `inline` is a soft keyword in Scala 3;
+    - `-language:implicitConversions` added to the new project.
+
+    `shocon` stays: it compiles, and the only user is localization (old client today; the new one
+    in phase 3.5).
 0.5 **Wire-compatibility golden tests.** A small fixture set of pickled JSON for representative
     request/response types (incl. `RequestMetadata`, `ResponseWrapper`, `ApiException` subtypes,
     `ThingInfo`, `Wikitext`, and an autowire `Request`). The tests assert the 2.13 build and the
     Scala 3 build produce/accept identical JSON. **This is the safety net for the whole RPC layer.**
+    *Outcome:* `scala/golden/src/test/scala` (munit), compiled into both `querkiShared` (2.13 JVM)
+    and `querkiShared3Js` (Scala 3, run on Node). It has two suites:
+    - `WireFormatTests`: 24 cases covering the types above. The expected JSON was captured from
+      the 2.13 build *before* any pickler changes.
+    - `QTextRenderingTests`: 13 cases (see 0.1).
 
-**Exit:** the old build behaves identically (and parser-combinators 2.x is released); the Scala 3
-shared JS project compiles; golden tests pass on both sides.
+    Both run in `utst`, which now runs `querkiShared/test` and `querkiShared3Js/test` before the
+    server tests. **The autowire `Request` case is deferred to phase 2.3**, since the Scala 3 side
+    has no counterpart until the new RPC client defines one. Its JSON shape is
+    `{"path":[...],"args":{...}}`, per `ClientController`.
+
+**Exit:** the old build behaves identically; the Scala 3 shared JS project compiles; golden
+tests pass on both sides. *(Met 2026-12-12, pending the `utst`/`ftst` confirmation recorded in
+the README log. parser-combinators 2.x for the server waits on the Play upgrade; see 0.1.)*
 
 ---
 
@@ -137,7 +186,9 @@ chunk loads; a jsdom test runs under sbt with coverage; the bundle report prints
 2.3 **Scala 3 RPC client matching autowire's format** (doc 09, option b). Start with
     **hand-written stubs** for the handful of calls phase 2–4 need. Move to an `inline`/macro
     generator once the pattern is stable. Covered by the phase 0.5 golden tests plus a live check
-    against the real server.
+    against the real server. **Add the autowire `Request` golden case here** (deferred from 0.5):
+    the client's request type must pickle to the same `{"path":[...],"args":{...}}` that the
+    server's `macroRW` of `autowire.Core.Request[String]` reads.
 2.4 **`ApiClient`**: `ResponseWrapper` unwrap → current-user `Signal`; error translation
     (**412 → full reload**, 504 / 5xx → status line, else typed `ApiException`); `RequestMetadata`;
     a placeholder for history-mode call gating. Includes the **raw-AJAX wrapper** for the

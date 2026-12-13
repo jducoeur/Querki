@@ -11,6 +11,9 @@ lazy val akkaV = "2.6.21"
 lazy val appV = "3.0.1.0"
 
 lazy val sharedSrcDir = "scala"
+// Test sources compiled by both the 2.13 and the Scala 3 builds of the shared code:
+lazy val goldenTestDir = "scala/golden/src/test/scala"
+lazy val munitV = "1.1.1"
 
 lazy val excludedFromCoverage = Seq(
   // TEMP: exclude some client-side stuff from coverage, since we're not even running the tests over there currently:
@@ -287,24 +290,74 @@ lazy val querkiShared =
     .in(file("scala"))
     .settings(
       scalaVersion := scalaV,
-      version := appV
+      version := appV,
+      // These sources are also compiled by Scala 3 (querkiShared3Js), so have 2.13 flag Scala 3 incompatibilities:
+      scalacOptions += "-Xsource:3"
     ).
 // Needed for Twirl's Html class. Note that we must *not* use PlayScala here -- it mucks up CrossProject:
     jvmConfigure(_.enablePlugins(SbtTwirl)).jvmSettings(
       scalacOptions ++= querkiScalacOptions,
       libraryDependencies ++= sharedDependencies.value ++ Seq(
-        "org.scala-lang.modules" %% "scala-parser-combinators" % "1.1.2"
-      )
+        // Pinned at 1.x: Play 2.8, anorm and ssl-config all depend on 1.1.2, and 2.x isn't binary-compatible.
+        // The shared sources also compile against 2.x, which the Scala 3 build (querkiShared3Js) uses.
+        // TODO: bump when we upgrade Play.
+        "org.scala-lang.modules" %% "scala-parser-combinators" % "1.1.2",
+        "org.scalameta" %% "munit" % munitV % Test
+      ),
+      // The wire-format golden tests, shared with querkiShared3Js:
+      Test / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / goldenTestDir
     ).jsConfigure(_.enablePlugins(ScalaJSWeb, JSDependenciesPlugin)).jsSettings(
 //    sourceMapsBase := baseDirectory.value / "..",
       scalacOptions ++= querkiScalacOptions,
       libraryDependencies ++= sharedDependencies.value ++ Seq(
+        // Kept in step with the JVM side, so that the old client parses QText exactly as the server does:
         "org.scala-lang.modules" %%% "scala-parser-combinators" % "1.1.2"
       ),
       test := {}
     )
 lazy val querkiSharedJvm = querkiShared.jvm
 lazy val querkiSharedJs = querkiShared.js
+
+// The shared code again, compiled with Scala 3 for Scala.js, for the new Calico client (see
+// planning/newclient/13-implementation-plan.md, phase 0). It reads the same source directories as querkiShared,
+// but is a separate project so that it carries only what the new client needs:
+//   - no autowire (Scala 2 only; the new client has its own RPC layer);
+//   - scala-parser-combinators 2.x (1.x doesn't exist for Scala 3);
+//   - its own MainDecorator in scala/js3, instead of the old client's link-hashifying one in scala/js.
+lazy val scala3V = "3.3.7"
+
+lazy val querkiShared3Js = (project in file("scala/js3"))
+  .enablePlugins(ScalaJSPlugin)
+  .settings(
+    scalaVersion := scala3V,
+    version := appV,
+    scalacOptions ++= Seq(
+      "-deprecation",
+      "-feature",
+      "-language:implicitConversions",
+      "-Werror",
+      "-Wunused:imports"
+    ),
+    Compile / unmanagedSourceDirectories := Seq(
+      (ThisBuild / baseDirectory).value / sharedSrcDir / "shared" / "src" / "main" / "scala",
+      (ThisBuild / baseDirectory).value / sharedSrcDir / "js" / "src" / "main" / "scala",
+      baseDirectory.value / "src" / "main" / "scala"
+    ),
+    // Replaced by scala/js3's version, above:
+    Compile / unmanagedSources / excludeFilter := HiddenFileFilter || new SimpleFileFilter(f =>
+      f.getPath.endsWith("js/src/main/scala/querki/qtext/MainDecorator.scala") &&
+        !f.getPath.contains("js3")
+    ),
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %%% "upickle" % "4.2.1",
+      "com.lihaoyi" %%% "scalatags" % "0.13.1",
+      "com.lihaoyi" %%% "fastparse" % "3.1.1",
+      "org.scala-lang.modules" %%% "scala-parser-combinators" % "2.4.0",
+      "org.scalameta" %%% "munit" % munitV % Test
+    ),
+    // The wire-format golden tests, shared with querkiShared (the 2.13 JVM build):
+    Test / unmanagedSourceDirectories := Seq((ThisBuild / baseDirectory).value / goldenTestDir)
+  )
 
 lazy val sharedDependencies = Def.setting(Seq(
   "com.lihaoyi" %%% "upickle" % "4.2.1",
@@ -315,8 +368,12 @@ lazy val sharedDependencies = Def.setting(Seq(
 //  "org.querki" %%% "shocon" % "0.4",
 ))
 
-// utst -- run the Unit Tests:
-addCommandAlias("utst", "querkiServer/testOnly -- -l org.scalatest.tags.Slow")
+// utst -- run the Unit Tests. This includes the wire-format/QText golden tests on both the 2.13 (JVM) and Scala 3
+// (Scala.js, on Node) builds of the shared code; see scala/golden.
+addCommandAlias(
+  "utst",
+  ";querkiShared/test ;querkiShared3Js/test ;querkiServer/testOnly -- -l org.scalatest.tags.Slow"
+)
 // ftst -- run the Functional (browser) Tests:
 addCommandAlias("ftst", "querkiServer/testOnly -- -n org.scalatest.tags.Slow")
 
