@@ -24,11 +24,12 @@ import querki.data._
  */
 class WireFormatTests extends munit.FunSuite {
 
-  def golden[T: ReadWriter](
+  def golden[T : ReadWriter](
     name: String,
     value: T,
     expected: String
-  )(implicit loc: munit.Location
+  )(implicit
+    loc: munit.Location
   ): Unit = {
     test(name) {
       assertEquals(write(value), expected, "writing")
@@ -72,11 +73,14 @@ class WireFormatTests extends munit.FunSuite {
   // Captured from the 2.13 build on 2026-12-12, before any Scala 3 changes. Pieces reused below:
   val userJson =
     """{"oid":".2","identities":[{"oid":".1","name":"Joe Smith","handle":"joe"}],"skillLevel":{"underlying":".3"},"actualUser":true}"""
+
   val spaceInfoJson =
     """{"$type":"SpaceInfo","oid":{"underlying":".4"},"linkName":"my-space","displayName":"My Space","ownerId":".5","ownerHandle":"joe","apps":[],"permissions":[{"underlying":".6"}],"isApp":false}"""
+
   val thingInfoJson =
     """{"$type":"ThingInfo","oid":{"underlying":".3y2848u"},"oid2":{"underlying":".3y2848v"},"linkName":"Some-Thing","wikiName":{"$type":"QWikitext","wiki":"Some Thing"},"modelOid":{"underlying":".7"},"kind":0,"isModel":false,"isEditable":true,"isDeleteable":true,"isInstantiatable":false,"isTag":false,"importedFrom":""" +
       spaceInfoJson + ""","flags":[{"underlying":".8"}],"perms":[{"underlying":".9"}]}"""
+
   val propInfoJson =
     """{"$type":"PropInfo","oid":{"underlying":".a"},"linkName":null,"displayName":"A Prop","appliesTo":[0,3],"collId":{"underlying":".b"},"typeId":{"underlying":".c"},"isShadow":false}"""
 
@@ -89,11 +93,27 @@ class WireFormatTests extends munit.FunSuite {
     RequestMetadata("3.0.1.0", Map("a" -> "1", "b" -> "two")),
     """{"version":"3.0.1.0","pageParams":{"a":"1","b":"two"}}"""
   )
-  golden("ResponseWrapper (no user)", ResponseWrapper(None, "\"payload\""), """{"currentUser":null,"payload":"\"payload\""}""")
-  golden("ResponseWrapper (with user)", ResponseWrapper(Some(user), "[1,2]"), s"""{"currentUser":$userJson,"payload":"[1,2]"}""")
+  golden(
+    "ResponseWrapper (no user)",
+    ResponseWrapper(None, "\"payload\""),
+    """{"currentUser":null,"payload":"\"payload\""}"""
+  )
+  golden(
+    "ResponseWrapper (with user)",
+    ResponseWrapper(Some(user), "[1,2]"),
+    s"""{"currentUser":$userJson,"payload":"[1,2]"}"""
+  )
 
-  golden[Wikitext]("Wikitext (QWikitext)", Wikitext("Hello *world*"), """{"$type":"QWikitext","wiki":"Hello *world*"}""")
-  golden[Wikitext]("Wikitext (HtmlWikitext)", HtmlWikitext("<b>hi</b>"), """{"$type":"HtmlWikitextImpl","str":"<b>hi</b>"}""")
+  golden[Wikitext](
+    "Wikitext (QWikitext)",
+    Wikitext("Hello *world*"),
+    """{"$type":"QWikitext","wiki":"Hello *world*"}"""
+  )
+  golden[Wikitext](
+    "Wikitext (HtmlWikitext)",
+    HtmlWikitext("<b>hi</b>"),
+    """{"$type":"HtmlWikitextImpl","str":"<b>hi</b>"}"""
+  )
   golden[Wikitext](
     "Wikitext (Composite)",
     Wikitext("a") + HtmlWikitext("<i>b</i>"),
@@ -108,7 +128,11 @@ class WireFormatTests extends munit.FunSuite {
   golden[BasicThingInfo]("BasicThingInfo (ThingInfo)", thingInfo, thingInfoJson)
   golden[BasicThingInfo]("BasicThingInfo (PropInfo)", propInfo, propInfoJson)
 
-  golden[ApiException]("ApiException (MiscException)", MiscException("oops"), """{"$type":"MiscException","msg":"oops"}""")
+  golden[ApiException](
+    "ApiException (MiscException)",
+    MiscException("oops"),
+    """{"$type":"MiscException","msg":"oops"}"""
+  )
   golden[ApiException](
     "ApiException (UnknownThingException)",
     UnknownThingException("Nope"),
@@ -120,7 +144,11 @@ class WireFormatTests extends munit.FunSuite {
     ValidationException("bad"),
     """{"$type":"ValidationException","msg":"bad"}"""
   )
-  golden[ApiException]("ApiException (NotAllowedException)", NotAllowedException(), """{"$type":"NotAllowedException"}""")
+  golden[ApiException](
+    "ApiException (NotAllowedException)",
+    NotAllowedException(),
+    """{"$type":"NotAllowedException"}"""
+  )
   golden[ApiException](
     "ApiException (SpaceExistsException)",
     SpaceExistsException("Foo"),

@@ -8,10 +8,7 @@ import org.scalajs.dom.html.Element
  * convenience import org.querki.gadgets._, which pulls in all the commonly-useful
  * types. Look in subpackages for the details and power features.
  */
-package object gadgets 
-  extends reactive.Implicits
-     with reactive.EmptyableCoreImplicits
-{
+package object gadgets extends reactive.Implicits with reactive.EmptyableCoreImplicits {
   type ManagedFrag[Output <: dom.Node] = core.ManagedFrag[Output]
   type Gadget[Output <: Element] = core.Gadget[Output]
   val Gadget = core.Gadget
@@ -19,10 +16,10 @@ package object gadgets
   val GadgetRef = core.GadgetRef
   type TypedGadget[Output <: Element] = core.TypedGadget[Output]
   type SimpleGadget = core.SimpleGadget
-  
+
   type AnyNode <: dom.Node
   type AnyFrag = ManagedFrag[AnyNode]
-  
+
   type RxDiv = components.RxDiv
   val RxDiv = components.RxDiv
   type RxTextFrag = components.RxTextFrag

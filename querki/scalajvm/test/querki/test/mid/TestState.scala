@@ -2,7 +2,7 @@ package querki.test.mid
 
 import akka.stream.Materializer
 
-import scala.concurrent.{Future, ExecutionContextExecutor}
+import scala.concurrent.{ExecutionContextExecutor, Future}
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.reflect.ClassTag
 import monocle.macros.GenLens

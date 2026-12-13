@@ -10,7 +10,7 @@ import querki.email.EmailAddress
 import querki.globals._
 import querki.system.TOSModule.noTOSUserVersion
 import querki.util.ActorHelpers._
-import querki.values.{QLContext, SpaceState, EmptyValue}
+import querki.values.{EmptyValue, QLContext, SpaceState}
 import IdentityCacheMessages._
 import UserCacheMessages._
 import akka.util.Timeout

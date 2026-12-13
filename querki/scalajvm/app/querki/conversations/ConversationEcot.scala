@@ -11,7 +11,7 @@ import querki.spaces.SpacePersistenceFactory
 import querki.spaces.messages.SpaceSubsystemRequest
 import querki.time.DateTime
 import querki.util.ActorHelpers
-import querki.values.{QLContext, SpaceState, RequestContext}
+import querki.values.{QLContext, RequestContext, SpaceState}
 import PersistentEvents._
 import akka.util.Timeout
 import messages._

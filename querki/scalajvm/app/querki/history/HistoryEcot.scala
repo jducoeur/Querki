@@ -8,7 +8,7 @@ import HistoryFunctions._
 import akka.util.Timeout
 import models.OID
 import querki.history.SpaceHistory._
-import querki.ql.{QLThingId, QLExp, QLCall}
+import querki.ql.{QLCall, QLExp, QLThingId}
 import querki.spaces.messages.SpaceSubsystemRequest
 import querki.util.ActorHelpers
 

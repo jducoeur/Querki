@@ -1,7 +1,7 @@
 package org.querki.facades.bootstrap.datepicker
 
 import scala.scalajs.js
-import js.{Date, UndefOr, |}
+import js.{|, Date, UndefOr}
 import js.annotation.JSName
 import js.JSConverters._
 import org.querki.jsext._
@@ -12,11 +12,14 @@ trait BootstrapDatepicker extends js.Object {
   def datepicker(options: BootstrapDatepickerOptions = ???): JQuery = js.native
 
   /**
-    * Underlying API to send commands to datepicker. Don't use this; use the methods in
-    * DatepickerCommands instead.
-    */
+   * Underlying API to send commands to datepicker. Don't use this; use the methods in
+   * DatepickerCommands instead.
+   */
   @JSName("datepicker")
-  def datepickerInternal(cmd: String, params: js.Any*): Any = js.native
+  def datepickerInternal(
+    cmd: String,
+    params: js.Any*
+  ): Any = js.native
 
   // aliases
   // "-1d"
@@ -28,10 +31,14 @@ trait BootstrapDatepicker extends js.Object {
 }
 
 /**
-  * Strongly-typed versions of the commands defined on BootstrapDatepicker.
-  */
+ * Strongly-typed versions of the commands defined on BootstrapDatepicker.
+ */
 class DatepickerCommands(dp: BootstrapDatepicker) {
-  def command(cmd: String, params: js.Any*) = dp.datepickerInternal(cmd, params: _*)
+
+  def command(
+    cmd: String,
+    params: js.Any*
+  ) = dp.datepickerInternal(cmd, params: _*)
 
   def clearDates() = command("clearDates")
 
@@ -73,9 +80,9 @@ class DatepickerCommands(dp: BootstrapDatepicker) {
 }
 
 /**
-  * According to the documentation, events defined on BootstrapDatepicker return this enhanced version
-  * of JQueryEventObject. See http://bootstrap-datepicker.readthedocs.org/en/latest/events.html
-  */
+ * According to the documentation, events defined on BootstrapDatepicker return this enhanced version
+ * of JQueryEventObject. See http://bootstrap-datepicker.readthedocs.org/en/latest/events.html
+ */
 @js.native
 trait DatepickerEventObject extends JQueryEventObject {
   def date: Date = js.native
@@ -91,11 +98,14 @@ trait BootstrapDatepickerOptions extends js.Object
 object BootstrapDatepickerOptions extends BootstrapDatepickerOptionBuilder(noOpts)
 
 /**
-  * Options available to BootstrapDatepicker.
-  *
-  * See http://bootstrap-datepicker.readthedocs.org/en/latest/options.html for full documentation.
-  */
-class BootstrapDatepickerOptionBuilder(val dict: OptMap) extends JSOptionBuilder[BootstrapDatepickerOptions, BootstrapDatepickerOptionBuilder](new BootstrapDatepickerOptionBuilder(_)) {
+ * Options available to BootstrapDatepicker.
+ *
+ * See http://bootstrap-datepicker.readthedocs.org/en/latest/options.html for full documentation.
+ */
+class BootstrapDatepickerOptionBuilder(val dict: OptMap)
+  extends JSOptionBuilder[BootstrapDatepickerOptions, BootstrapDatepickerOptionBuilder](
+    new BootstrapDatepickerOptionBuilder(_)
+  ) {
   // ******************************
   //
   // Options
@@ -143,7 +153,7 @@ class BootstrapDatepickerOptionBuilder(val dict: OptMap) extends JSOptionBuilder
   def immediateUpdates(v: Boolean) = jsOpt("immediateUpdates", v)
 
   def inputs(v: js.Array[JQuery]) = jsOpt("inputs", v)
-  
+
   def keepEmptyValues(v: Boolean) = jsOpt("keepEmptyValues", v)
 
   def keyboardNavigation(v: Boolean) = jsOpt("keyboardNavigation", v)
@@ -161,7 +171,7 @@ class BootstrapDatepickerOptionBuilder(val dict: OptMap) extends JSOptionBuilder
   def orientation(v: Orientation*) = jsOpt("orientation", v.map(_.underlying).mkString(" "))
 
   def showOnFocus(v: Boolean) = jsOpt("showOnFocus", v)
-  
+
   def showWeekDays(v: Boolean) = jsOpt("showWeekDays", v)
 
   def startDate(v: Date | String) = jsOpt("startDate", v)
@@ -179,7 +189,7 @@ class BootstrapDatepickerOptionBuilder(val dict: OptMap) extends JSOptionBuilder
   def todayHighlight(v: Boolean) = jsOpt("todayHighlight", v)
 
   def toggleActive(v: Boolean) = jsOpt("toggleActive", v)
-  
+
   def updateViewDate(v: Boolean) = jsOpt("updateViewDate", v)
 
   def weekStart(v: DayOfWeek) = jsOpt("weekStart", v.underlying)

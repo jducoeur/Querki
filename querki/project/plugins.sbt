@@ -45,3 +45,7 @@ addSbtPlugin("com.orrsella" % "sbt-stats" % "1.0.7")
 addSbtPlugin("com.eed3si9n" % "sbt-buildinfo" % "0.13.1")
 
 addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.4")
+
+// Formatting: scalafmtAll / scalafmtCheckAll. The scalafmt version itself comes from .scalafmt.conf, which the
+// plugin downloads dynamically, so this plugin version doesn't pin the formatter.
+addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.5.4")

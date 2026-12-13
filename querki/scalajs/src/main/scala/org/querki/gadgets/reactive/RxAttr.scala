@@ -5,7 +5,11 @@ import org.querki.jquery._
 import scalatags.JsDom.all._
 import rx._
 
-private[reactive] class RxAttrBase[T, R <: Rx[T]](implicit ev: T => AttrVal, ctx: Ctx.Owner) extends AttrValue[R] {
+private[reactive] class RxAttrBase[T, R <: Rx[T]](
+  implicit
+  ev: T => AttrVal,
+  ctx: Ctx.Owner
+) extends AttrValue[R] {
 
   def apply(
     t: dom.Element,
@@ -25,11 +29,29 @@ private[reactive] class RxAttrBase[T, R <: Rx[T]](implicit ev: T => AttrVal, ctx
  * Note that this is used implicitly -- just import querki.display.rx._, and it
  * will add the ability to use Rx-defined attribute values.
  */
-class RxAttr[T](implicit ev: T => AttrVal, ctx: Ctx.Owner) extends RxAttrBase[T, Rx[T]]
-class VarAttr[T](implicit ev: T => AttrVal, ctx: Ctx.Owner) extends RxAttrBase[T, Var[T]]
-class RxDynAttr[T](implicit ev: T => AttrVal, ctx: Ctx.Owner) extends RxAttrBase[T, Rx.Dynamic[T]]
+class RxAttr[T](
+  implicit
+  ev: T => AttrVal,
+  ctx: Ctx.Owner
+) extends RxAttrBase[T, Rx[T]]
 
-private[reactive] class RxStyleBase[T, R <: Rx[T]](implicit ev: T => StyleVal, ctx: Ctx.Owner) extends StyleValue[R] {
+class VarAttr[T](
+  implicit
+  ev: T => AttrVal,
+  ctx: Ctx.Owner
+) extends RxAttrBase[T, Var[T]]
+
+class RxDynAttr[T](
+  implicit
+  ev: T => AttrVal,
+  ctx: Ctx.Owner
+) extends RxAttrBase[T, Rx.Dynamic[T]]
+
+private[reactive] class RxStyleBase[T, R <: Rx[T]](
+  implicit
+  ev: T => StyleVal,
+  ctx: Ctx.Owner
+) extends StyleValue[R] {
 
   def apply(
     t: dom.Element,
@@ -43,6 +65,20 @@ private[reactive] class RxStyleBase[T, R <: Rx[T]](implicit ev: T => StyleVal, c
   }
 }
 
-class RxStyle[T](implicit ev: T => StyleVal, ctx: Ctx.Owner) extends RxStyleBase[T, Rx[T]]
-class VarStyle[T](implicit ev: T => StyleVal, ctx: Ctx.Owner) extends RxStyleBase[T, Var[T]]
-class RxDynStyle[T](implicit ev: T => StyleVal, ctx: Ctx.Owner) extends RxStyleBase[T, Rx.Dynamic[T]]
+class RxStyle[T](
+  implicit
+  ev: T => StyleVal,
+  ctx: Ctx.Owner
+) extends RxStyleBase[T, Rx[T]]
+
+class VarStyle[T](
+  implicit
+  ev: T => StyleVal,
+  ctx: Ctx.Owner
+) extends RxStyleBase[T, Var[T]]
+
+class RxDynStyle[T](
+  implicit
+  ev: T => StyleVal,
+  ctx: Ctx.Owner
+) extends RxStyleBase[T, Rx.Dynamic[T]]

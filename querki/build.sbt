@@ -374,6 +374,16 @@ addCommandAlias(
   "utst",
   ";querkiShared/test ;querkiShared3Js/test ;querkiServer/testOnly -- -l org.scalatest.tags.Slow"
 )
+// fmt / fmtCheck -- format (or check) everything. A plain scalafmtAll from querkiServer reaches the old client (via
+// .aggregate) but not the shared projects, so list them all:
+addCommandAlias(
+  "fmt",
+  ";querkiServer/scalafmtAll ;querkiShared/scalafmtAll ;querkiSharedJS/scalafmtAll ;querkiShared3Js/scalafmtAll ;scalafmtSbt"
+)
+addCommandAlias(
+  "fmtCheck",
+  ";querkiServer/scalafmtCheckAll ;querkiShared/scalafmtCheckAll ;querkiSharedJS/scalafmtCheckAll ;querkiShared3Js/scalafmtCheckAll"
+)
 // ftst -- run the Functional (browser) Tests:
 addCommandAlias("ftst", "querkiServer/testOnly -- -n org.scalatest.tags.Slow")
 

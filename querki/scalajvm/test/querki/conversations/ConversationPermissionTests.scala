@@ -49,7 +49,8 @@ class ConversationPermissionTests extends QuerkiTests {
 
     "be able to prevent non-Members from reading Comments" in {
       class TSpace extends CommonSpace {
-        override def otherSpaceProps = Seq(instancePermissions(Conversations.CanReadComments(this.AccessControl.MembersTag)))
+        override def otherSpaceProps =
+          Seq(instancePermissions(Conversations.CanReadComments(this.AccessControl.MembersTag)))
       }
       implicit val s = new TSpace
 

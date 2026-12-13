@@ -1,7 +1,7 @@
 package querki
 
 import scala.concurrent.ExecutionContext
-import scala.util.{Success, Failure}
+import scala.util.{Failure, Success}
 
 /**
  * Standard includes for Server-side Querki. The intent here is that most files should say:

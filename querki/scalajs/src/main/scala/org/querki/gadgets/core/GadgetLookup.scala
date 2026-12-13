@@ -15,8 +15,8 @@ import org.querki.gadgets.AnyFrag
  * These functions deal with mapping from Elements back to their Gadgets.
  */
 object GadgetLookup {
-  
-  def annotateGadget[Output <: Element](g:Gadget[Output]):Unit = {
+
+  def annotateGadget[Output <: Element](g: Gadget[Output]): Unit = {
     g.elemOpt.map { elem =>
       val gadgets =
         if ($(elem).hasClass("_withGadget")) {
@@ -29,19 +29,25 @@ object GadgetLookup {
       $(elem).addClass("_withGadget")
     }
   }
-  
-  def findGadgetsFor(root:JQuery, pred:AnyFrag => Boolean):Seq[AnyFrag] = {
-    val gadgetOptsArray = root.find("._withGadget").map({ (e:dom.Element) =>
+
+  def findGadgetsFor(
+    root: JQuery,
+    pred: AnyFrag => Boolean
+  ): Seq[AnyFrag] = {
+    val gadgetOptsArray = root.find("._withGadget").map({ (e: dom.Element) =>
       val frags = $(e).data("gadgets").asInstanceOf[Seq[AnyFrag]]
       frags.filter(pred(_))
-    }:js.ThisFunction0[dom.Element, Any]).get()
-    
-    val gadgetOptsSeq:Seq[Seq[AnyFrag]] = gadgetOptsArray.asInstanceOf[js.Array[Seq[AnyFrag]]].toSeq
-        
+    }: js.ThisFunction0[dom.Element, Any]).get()
+
+    val gadgetOptsSeq: Seq[Seq[AnyFrag]] = gadgetOptsArray.asInstanceOf[js.Array[Seq[AnyFrag]]].toSeq
+
     gadgetOptsSeq.flatten
   }
-  
-  @tailrec private def findParentGadgetRec(node:JQuery, pred:AnyFrag => Boolean):Option[AnyFrag] = {
+
+  @tailrec private def findParentGadgetRec(
+    node: JQuery,
+    pred: AnyFrag => Boolean
+  ): Option[AnyFrag] = {
     if (node.length == 0)
       // Implication is that we've gone all the way to the top of the hierarchy without a match, so
       // give up:
@@ -60,15 +66,19 @@ object GadgetLookup {
       }
     }
   }
-  def findParentGadget[N <: dom.Node](frag:ManagedFrag[N], pred:AnyFrag => Boolean):Option[AnyFrag] = {
+
+  def findParentGadget[N <: dom.Node](
+    frag: ManagedFrag[N],
+    pred: AnyFrag => Boolean
+  ): Option[AnyFrag] = {
     frag.elemOpt.flatMap(e => findParentGadgetRec($(e), pred))
   }
-  
-  def findGadgets(node:JQuery):Seq[AnyFrag] = {
+
+  def findGadgets(node: JQuery): Seq[AnyFrag] = {
     if (node.hasClass("_withGadget"))
       node.data("gadgets").map(_.asInstanceOf[Seq[AnyFrag]]).getOrElse(Seq.empty)
     else
       Seq.empty
   }
-  
+
 }

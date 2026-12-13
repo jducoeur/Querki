@@ -74,9 +74,10 @@ object SaveablePropertyValue {
     def get(g: InputGadget[_]) = Some(g.propertyChangeMsg())
   }
 
-  implicit def saveableGadgetRef[S <: Gadget[_] : SaveablePropertyValue]: SaveablePropertyValue[GadgetRef[S]] = new SaveablePropertyValue[GadgetRef[S]] {
-    def get(gr: GadgetRef[S]) = gr.mapNow(_.getSaveable).flatten
-  }
+  implicit def saveableGadgetRef[S <: Gadget[_] : SaveablePropertyValue]: SaveablePropertyValue[GadgetRef[S]] =
+    new SaveablePropertyValue[GadgetRef[S]] {
+      def get(gr: GadgetRef[S]) = gr.mapNow(_.getSaveable).flatten
+    }
 
   implicit def saveableFromBase[B <: SaveableBase]: SaveablePropertyValue[B] = new SaveablePropertyValue[B] {
     def get(h: B) = Some(h.propertyChangeMsg())

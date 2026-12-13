@@ -2,11 +2,11 @@ package querki.history
 
 import akka.actor.{Actor, ActorSystem}
 import akka.persistence.cassandra.query.scaladsl.CassandraReadJournal
-import akka.persistence.query.scaladsl.{ReadJournal, CurrentEventsByPersistenceIdQuery}
+import akka.persistence.query.scaladsl.{CurrentEventsByPersistenceIdQuery, ReadJournal}
 import akka.persistence.query.{EventEnvelope, PersistenceQuery}
 import querki.globals._
 import querki.spaces.SpaceMessagePersistence.SpaceEvent
-import querki.spaces.{TracingSpace, SpacePure}
+import querki.spaces.{SpacePure, TracingSpace}
 
 /**
  * The interesting bits from a single history record.

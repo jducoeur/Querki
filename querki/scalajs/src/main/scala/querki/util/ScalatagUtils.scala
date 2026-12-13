@@ -1,7 +1,7 @@
 package querki.util
 
 import org.scalajs.dom
-import querki.data.{PropInfo, BasicThingInfo, ThingInfo, TypeInfo}
+import querki.data.{BasicThingInfo, PropInfo, ThingInfo, TypeInfo}
 import scalatags.JsDom.all._
 
 /**

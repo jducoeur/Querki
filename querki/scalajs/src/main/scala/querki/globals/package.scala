@@ -49,13 +49,14 @@ package object globals {
    * Worse came to worst we could memoize that, but it's pretty evil to stuff the ecology into the
    * global world.
    */
-  implicit def ecologyGadgetNotifier(implicit e: Ecology): GadgetNotifier[Ecology] = new org.querki.gadgets.core.GadgetNotifier[Ecology] {
+  implicit def ecologyGadgetNotifier(implicit e: Ecology): GadgetNotifier[Ecology] =
+    new org.querki.gadgets.core.GadgetNotifier[Ecology] {
 
-    def layoutChanged[Output <: org.scalajs.dom.html.Element](g: Gadget[Output]): Unit = {
-      lazy val Pages = e.api[querki.pages.Pages]
-      Pages.updatePage(g)
+      def layoutChanged[Output <: org.scalajs.dom.html.Element](g: Gadget[Output]): Unit = {
+        lazy val Pages = e.api[querki.pages.Pages]
+        Pages.updatePage(g)
+      }
     }
-  }
 
   // TODO: this is now duplicated in the Gadgets library. Can I get rid of it here?
   implicit def tag2Gadget[Output <: dom.html.Element](
