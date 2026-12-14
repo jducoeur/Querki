@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Format every project (sbt fmt), then check it (fmtCheck); --check only checks"
+#USAGE flag "--check" help="Only check the formatting; change nothing"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+# The root .scalafmt.conf has project.git = true, so scalafmt silently skips files git doesn't track yet.
+# Name them, so they aren't mistaken for formatted:
+untracked=$(git ls-files --others --exclude-standard -- '*.scala' '*.sbt' ':!client2/')
+if [[ -n "$untracked" ]]; then
+  info "WARNING: git doesn't track these yet, so the root scalafmt config skips them (git add them first):"
+  sed 's/^/    /' <<<"$untracked" >&2
+fi
+
+if [[ "${usage_check:-false}" == "true" ]]; then
+  sbt -batch fmtCheck
+else
+  sbt -batch fmt fmtCheck
+fi
+info "Formatting is clean"

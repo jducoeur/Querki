@@ -4,11 +4,13 @@ import com.typesafe.sbt.packager.docker._
 // shadow sbt-scalajs' crossProject and CrossType from Scala.js 0.6.x
 import sbtcrossproject.CrossPlugin.autoImport.{crossProject, CrossType}
 
-lazy val clients = Seq(querkiClient)
+// The Scala.js clients the server serves. querkiClient2 is the new (Scala 3 / Calico) client, served alongside the old
+// one at /u2/ during the rewrite; see planning/newclient/13-implementation-plan.md:
+lazy val clients = Seq(querkiClient, querkiClient2)
 
 lazy val scalaV = "2.13.18"
 lazy val akkaV = "2.6.21"
-lazy val appV = "3.0.1.0"
+lazy val appV = "3.0.2.0-SNAPSHOT"
 
 lazy val sharedSrcDir = "scala"
 // Test sources compiled by both the 2.13 and the Scala 3 builds of the shared code:
@@ -203,7 +205,7 @@ lazy val querkiServer = (project in file("scalajvm")).settings(
   // it causes the system to run the Client during unit testing, which we don't want. We need to
   // figure out how to restructure such that the client gets *built* but not *tested*, at least
   // for now.
-  .aggregate(clients.map(projectToRef): _*).dependsOn(querkiSharedJvm)
+  .aggregate(querkiClient).dependsOn(querkiSharedJvm)
 
 def toPathMapping(f: File): (File, String) = f -> f.getName
 
@@ -326,18 +328,30 @@ lazy val querkiSharedJs = querkiShared.js
 //   - its own MainDecorator in scala/js3, instead of the old client's link-hashifying one in scala/js.
 lazy val scala3V = "3.3.7"
 
+lazy val scala3Options = Seq(
+  "-deprecation",
+  "-feature",
+  "-language:implicitConversions",
+  "-Werror",
+  "-Wunused:imports"
+)
+// sbt-web-scalajs (ScalaJSWeb) adds its -scalajs-mapSourceURI option to both Compile and Test, and Test inherits
+// Compile's, so the test compile sees it twice. Scala 2 doesn't mind; Scala 3 calls it an error:
+lazy val dedupTestScalacOptions = Test / scalacOptions := (Test / scalacOptions).value.distinct
+// TODO: coverage for the new client. Scala 3's built-in coverage (which sbt-scoverage uses for Scala 3) doesn't work
+// on Scala.js: the instrumented code links against JVM-only internals of TrieMap and fails to link, and the
+// instrumentation also crashes the compiler on js.dynamicImport. Off for the Scala 3 JS projects, so that a global
+// `sbt coverage ...` doesn't break them. See planning/newclient/13-implementation-plan.md, step 1.5.
+lazy val scala3JsNoCoverage = coverageEnabled := false
+
 lazy val querkiShared3Js = (project in file("scala/js3"))
-  .enablePlugins(ScalaJSPlugin)
+  .enablePlugins(ScalaJSPlugin, ScalaJSWeb)
   .settings(
     scalaVersion := scala3V,
     version := appV,
-    scalacOptions ++= Seq(
-      "-deprecation",
-      "-feature",
-      "-language:implicitConversions",
-      "-Werror",
-      "-Wunused:imports"
-    ),
+    scalacOptions ++= scala3Options,
+    dedupTestScalacOptions,
+    scala3JsNoCoverage,
     Compile / unmanagedSourceDirectories := Seq(
       (ThisBuild / baseDirectory).value / sharedSrcDir / "shared" / "src" / "main" / "scala",
       (ThisBuild / baseDirectory).value / sharedSrcDir / "js" / "src" / "main" / "scala",
@@ -359,6 +373,60 @@ lazy val querkiShared3Js = (project in file("scala/js3"))
     Test / unmanagedSourceDirectories := Seq((ThisBuild / baseDirectory).value / goldenTestDir)
   )
 
+// The new client: Scala 3 + Calico. See planning/newclient/, especially 13-implementation-plan.md and
+// 12-module-splitting.md. The main points:
+//   - ES-module output, so that the linker can split rarely-used features into lazily-loaded chunks
+//     (js.dynamicImport);
+//   - the linker output goes into a directory whose name includes appV, so that a page loaded from one build never
+//     lazily loads a chunk from another (chunks from different builds are incompatible);
+//   - not aggregated into querkiServer: it's linked when the server's assets are built (scalaJSProjects), and tested
+//     via utst;
+//   - tests run on plain Node with jsdom installed by the tests themselves (JSDOMNodeJSEnv can't run ES modules), so
+//     `mise run client-npm` must have been run once.
+lazy val calicoV = "0.2.3"
+
+lazy val querkiClient2 = (project in file("client2"))
+  .enablePlugins(ScalaJSPlugin, ScalaJSWeb)
+  .dependsOn(querkiShared3Js)
+  .settings(
+    scalaVersion := scala3V,
+    version := appV,
+    scalacOptions ++= scala3Options,
+    dedupTestScalacOptions,
+    scalaJSUseMainModuleInitializer := true,
+    scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.ESModule)),
+    // As for the old client: without this, sbt-web-scalajs only outputs the fastOpt files:
+    scalaJSStage := FullOptStage,
+    // ... but tests don't need the slow full link:
+    Test / scalaJSStage := FastOptStage,
+    // Serve the linked files from a directory named for the build, /assets/client2/<appV>/, so that a page only ever
+    // lazily loads chunks from its own build. sbt-web-scalajs serves them as <linker output dir name>/<file>; rewrite
+    // that here, rather than renaming the linker's output directory itself (the linker's up-to-date check doesn't
+    // notice a renamed output directory, so a version bump would point at a directory that was never written).
+    Compile / fullLinkJS / jsMappings := client2Mappings((Compile / fullLinkJS / jsMappings).value),
+    Compile / fastLinkJS / jsMappings := client2Mappings((Compile / fastLinkJS / jsMappings).value),
+    scala3JsNoCoverage,
+    // The new client has its own scalafmt config (scalafmt 3, Scala 3 dialect); see client2/.scalafmt.conf:
+    scalafmtConfig := baseDirectory.value / ".scalafmt.conf",
+    libraryDependencies ++= Seq(
+      "com.armanbilge" %%% "calico" % calicoV,
+      "org.typelevel" %%% "munit-cats-effect" % "2.1.0" % Test
+    ),
+    bundleReport := BundleReport.run(
+      (Compile / fullLinkJS / scalaJSLinkerOutputDirectory).value,
+      (Compile / fastLinkJS / scalaJSLinkerOutputDirectory).value,
+      featurePackages = Seq("querki.ui.admin"),
+      log = streams.value.log
+    ),
+    bundleReport := bundleReport.dependsOn(Compile / fullLinkJS, Compile / fastLinkJS).value
+  )
+
+// The new client's served path: client2/<appV>/<file>. Must match controllers.Client2Controller.mainScript.
+def client2Mappings(mappings: Seq[(File, String)]): Seq[(File, String)] =
+  mappings.map { case (file, _) => file -> s"client2/$appV/${file.getName}" }
+
+lazy val bundleReport = taskKey[Unit]("Report the new client's chunk sizes, and check that no feature package is in the main chunk")
+
 lazy val sharedDependencies = Def.setting(Seq(
   "com.lihaoyi" %%% "upickle" % "4.2.1",
   "com.lihaoyi" %%% "autowire" % "0.3.3",
@@ -372,17 +440,17 @@ lazy val sharedDependencies = Def.setting(Seq(
 // (Scala.js, on Node) builds of the shared code; see scala/golden.
 addCommandAlias(
   "utst",
-  ";querkiShared/test ;querkiShared3Js/test ;querkiServer/testOnly -- -l org.scalatest.tags.Slow"
+  ";querkiShared/test ;querkiShared3Js/test ;querkiClient2/test ;querkiServer/testOnly -- -l org.scalatest.tags.Slow"
 )
 // fmt / fmtCheck -- format (or check) everything. A plain scalafmtAll from querkiServer reaches the old client (via
 // .aggregate) but not the shared projects, so list them all:
 addCommandAlias(
   "fmt",
-  ";querkiServer/scalafmtAll ;querkiShared/scalafmtAll ;querkiSharedJS/scalafmtAll ;querkiShared3Js/scalafmtAll ;scalafmtSbt"
+  ";querkiServer/scalafmtAll ;querkiShared/scalafmtAll ;querkiSharedJS/scalafmtAll ;querkiShared3Js/scalafmtAll ;querkiClient2/scalafmtAll ;scalafmtSbt"
 )
 addCommandAlias(
   "fmtCheck",
-  ";querkiServer/scalafmtCheckAll ;querkiShared/scalafmtCheckAll ;querkiSharedJS/scalafmtCheckAll ;querkiShared3Js/scalafmtCheckAll"
+  ";querkiServer/scalafmtCheckAll ;querkiShared/scalafmtCheckAll ;querkiSharedJS/scalafmtCheckAll ;querkiShared3Js/scalafmtCheckAll ;querkiClient2/scalafmtCheckAll"
 )
 // ftst -- run the Functional (browser) Tests:
 addCommandAlias("ftst", "querkiServer/testOnly -- -n org.scalatest.tags.Slow")

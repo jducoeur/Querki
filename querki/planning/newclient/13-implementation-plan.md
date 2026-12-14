@@ -146,12 +146,36 @@ the README log. parser-combinators 2.x for the server waits on the Play upgrade;
 Goal: a trivial Calico app, served by the real server, deployable to Test, **with the
 module-splitting machinery proven end to end**.
 
+**Status (2026-12-13): done on `client2` and checked in local Docker, except coverage (1.5,
+open). The Test deploy (1.7) was skipped by choice.** Per-step *Outcome* notes below.
+
 1.1 **New sbt project** `querkiClient2` (name TBD): Scala 3, Calico + Cats Effect + fs2,
     `ModuleKind.ESModule`, `fullLinkJS`. Depends on the Scala 3 shared project. scalafmt config for
     Scala 3 (doc 11). Not aggregated into the server's `test`, so old test runs are unaffected.
+    *Outcome:*
+    - Project `querkiClient2` in `client2/`, on Calico 0.2.3 (Cats Effect 3.5.7, fs2 3.11).
+    - The new client's code is under package **`querki.ui`**, because `querki.client` is taken by the
+      old client.
+    - It isn't aggregated into the server at all: the server links it through `scalaJSProjects`, and
+      `utst` / `fmt` / `fmtCheck` name it explicitly.
+    - `client2/.scalafmt.conf` is on scalafmt 3.11.5 with the Scala 3 dialect, carrying over the
+      house style. It doesn't set `project.git`: with that on, scalafmt silently skips files git
+      doesn't track yet, so new files never got formatted. The root config still has it.
 1.2 **Serve it.** Add it to the server's `scalaJSProjects` (sbt-web-scalajs) and serve the linker
     output from a **version-specific path** (`…/client2/<appV>/…`). Check how the `digest`/`gzip`
     pipeline handles a multi-file output directory (doc 12, item 4).
+    *Outcome:*
+    - The linked files are served at `/assets/client2/<appV>/…`. `client2Mappings` in `build.sbt`
+      rewrites sbt-web-scalajs's file mappings to put them there; the linker keeps its default output
+      directory.
+    - Don't try this by renaming the linker's output directory to include the version. The linker's
+      up-to-date check doesn't notice the new directory, so after a version bump it skips the link
+      and sbt-web-scalajs fails listing a directory that was never written. This was found in the
+      first local Docker build after a bump.
+    - `digest` adds hash-prefixed copies but keeps the plain names. The entry page loads `main.js`
+      through `Assets.versioned`, and its relative `import`s of `./internal-….js` resolve to the
+      plain names in the same directory. Checked in the staged assets jar.
+    - A non-release build that reuses an `appV` would share a directory; that's fine for snapshots.
 1.3 **Parallel entry point (additive server change).** **Decided 2026-12-12 (doc 14):** the new
     client lives at **`/u2/:user/:space/...`**, an alternative to `/u/`, with **path-based
     routing** instead of `#!` hashes. It moves into `/u/` when the old client is removed.
@@ -161,15 +185,66 @@ module-splitting machinery proven end to end**.
     `<script type="module">`, and sets `<base href>` for relative content links. The old routes are
     untouched. API calls keep going to the existing `/u/.../_apiRequest` endpoints.
     **Access:** open while there's nothing real behind it. It gets gated in phase 3.7.
+    *Outcome:*
+    - `controllers.Client2Controller` and `views/client2.scala.html`. The routes are `/u2/:user/:space/`,
+      `/u2/:user/:space` (redirects to the slash form), `/u2/:user/:space/*rest`, `/c2/` and `/c2/*rest`.
+    - The entry page sets `<base href>` by reverse routing, so names come back URL-encoded.
+    - It mounts the app into `<div id="app">`.
+    - For the legacy globals it borrows the old client's `querkiclient-jsdeps` bundle, for now. That
+      bundle goes away with the old client; rule 8 covers what replaces it.
+    - There's no server-side test of the new routes yet; they're checked by hand in the local run.
 1.4 **Prove lazy loading.** A stub "admin" page behind `js.dynamicImport`. Confirms Scala 3
     support (doc 12) and the versioned-path serving. Also simulate a missing chunk to check the
     failure is catchable.
+    *Outcome:* `js.dynamicImport` works under Scala 3.3.7. The pattern:
+    - core sees a page only as the `querki.ui.Page` trait;
+    - `querki.ui.Features` holds the lazy accessors, the only place core names a feature;
+    - the `ChunkLoader` seam turns a failed import into `ChunkLoadFailed`.
+
+    The admin stub lands in its own chunk. Failure is covered by a test that fails loading on
+    demand, and one that feeds the real loader a rejected import. For now a failure shows a
+    "reload" message; phase 2.4 routes it through the shared 412/full-reload handler.
 1.5 **Test harness skeleton.** jsdom env + munit-cats-effect; one test that mounts the app and
     asserts on the DOM. Link tests as ES modules if the jsdom env allows, else CommonJS (doc 12).
     scoverage enabled on the new project.
+    *Outcome:* four munit-cats-effect tests in `utst` that mount the app, click, and load the real
+    chunk.
+    - **jsdom:** Scala.js's `JSDOMNodeJSEnv` runs only classic scripts, so the tests use the plain
+      Node env with ES modules. They install jsdom's `window`/`document` (and its
+      `AbortController`, which fs2-dom needs) as globals themselves.
+    - **npm:** jsdom comes from npm in `client2/package.json`, so `mise run client-npm` is needed
+      once. It's on jsdom 31.x, which needs Node 22.22, 24.15 or 26+. Node is pinned to the
+      26 LTS line in `mise.toml`, so the tests don't depend on whatever Node a machine happens to
+      have.
+    - **Clicks:** Calico attaches listeners on a background fiber, so a click right after mounting
+      can be lost. The tests pause briefly before clicking; that's a stopgap for 2.6's readiness
+      signals.
+    - **Coverage: not working, ⟶ DECIDE.** Scala 3's coverage (what sbt-scoverage uses on Scala 3)
+      doesn't work on Scala.js. The instrumented tests fail to link, because the coverage runtime
+      needs JVM-only internals of `TrieMap`. Instrumentation also crashes the compiler on
+      `js.dynamicImport`. Coverage is switched off for the Scala 3 JS projects, so a global
+      `sbt coverage …` still works. Options are in the README log.
 1.6 **Bundle report** task (main-chunk size + which top-level packages are in it).
+    *Outcome:* `mise run bundle-report`, which runs `querkiClient2/bundleReport` (code in
+    `project/BundleReport.scala`).
+    - It reports "up front" as `main.js` plus everything it imports statically, since the linker
+      moves shared code into `internal-…` files that `main.js` imports. It then lists the lazy chunks.
+    - It **fails if a feature package (currently `querki.ui.admin`) is loaded up front**.
+    - First numbers: 2.1 MB raw / **311 KB gzipped up front**, almost all of it cats-effect, fs2 and
+      cats. The admin chunk is 3 KB. For comparison, the old client's Closure-minified `main.js` is
+      1.6 MB / 386 KB gzipped.
+    - Closure isn't used for ES modules. Scala.js's own minifier is on by default for `fullLinkJS`;
+      it renames identifiers but keeps line breaks.
 1.7 **Docker/deploy path.** Confirm `mise run image` / `start` include the new client and that it
     reaches the Test environment.
+    *Outcome so far:* local Docker works, at `appV` 3.0.2.0-SNAPSHOT. In the built image, run with
+    `mise run start`:
+    - `/u2/:user/:space/` and `/c2/…` serve the new client, with the right `<base href>`.
+    - Clicking the button loads the admin chunk from `/assets/client2/3.0.2.0-SNAPSHOT/`.
+    - There are no console errors.
+
+    **Test deploy skipped (owner's decision, 2026-12-13):** the skeleton doesn't show enough to be
+    worth it. Test sees the new client in a later phase, once there's something real to look at.
 
 **Exit:** the hello page is served from local Docker and from Test at the new prefix; the lazy
 chunk loads; a jsdom test runs under sbt with coverage; the bundle report prints.

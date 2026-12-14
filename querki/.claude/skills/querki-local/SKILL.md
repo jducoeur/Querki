@@ -29,7 +29,7 @@ version from `appV` in `build.sbt`; never pass a version unless the user asks fo
 5. **Kick the tires:** at minimum, confirm the login page loads and its footer shows the version you built. If the change is user-visible, use the built-in
    browser at `http://localhost:9000` to look at the affected page. Logging in needs the user's local admin
    password: ask the user to sign in in the browser pane, never type a password yourself.
-   Check `mise run logs` for `ERROR` lines or stack traces after exercising the change.
+   Check `mise run logs --errors` for `ERROR` lines or exceptions after exercising the change.
 6. **Stop it** when done, unless the user wants to keep using it: `mise run stop`. Leave `local-up`'s infrastructure
    running; it's cheap and slow to restart.
 

@@ -178,4 +178,30 @@ Keep this updated so work can resume after a quota refresh.
   - New `scala/golden` munit suites run on both builds and agree: 24 wire-format cases captured from 2.13 before any pickler change, plus 13 QText-rendering cases. They're part of `utst` now.
   - **Deviation:** the server and old client stay on parser-combinators 1.1.2, because Play 2.8/anorm/ssl-config pin it. Only the Scala 3 build uses 2.4.0, and the QText golden tests guard the split. As a result, phase 0 needs no server release.
   - The autowire `Request` golden case moves to phase 2.3.
-- **Next natural step:** phase 1 (skeleton + lazy-loading proof of concept).
+- **2026-12-13** — **Phase 1 implemented**, apart from coverage and the Docker/Test check. Details
+  are in doc 13's phase 1 *Outcome* notes.
+  - New `querkiClient2` (`client2/`, package `querki.ui`): a Calico hello page at `/u2/…` and
+    `/c2/…`, served from a build-versioned asset directory.
+  - A stub admin page is lazily loaded from its own chunk via `js.dynamicImport`, and load failure
+    is catchable.
+  - Four jsdom tests run in `utst`, on plain Node, installing jsdom themselves.
+  - `bundleReport` shows sizes and fails if a feature package is loaded up front: 311 KB gzipped up
+    front, against the old client's 386 KB.
+  - **Open, needs a decision: coverage.** sbt-scoverage on Scala 3 doesn't work for Scala.js (link
+    failure, plus a compiler crash on `js.dynamicImport`), so it's off for now. Options:
+    - (a) **V8's own coverage**: Node's `NODE_V8_COVERAGE`, mapped back to the Scala sources
+      through the linker's source maps, e.g. with `c8`. It works today, measures what actually ran,
+      and gives line and branch numbers per Scala file. It's a modest tooling job.
+    - (b) Wait for Scala 3 / Scala.js coverage support upstream. There's no timeline, and the 100%
+      goal is blocked meanwhile.
+    - (c) Cover the client's logic by keeping it in plain-Scala code and testing that code on the JVM.
+      That only reaches non-DOM code, and fights the scenario-test approach.
+  - **Later the same day:** checked in local Docker after bumping `appV` to 3.0.2.0-SNAPSHOT. The
+    first build after the bump failed: naming the linker's output directory after the version
+    defeated the linker's up-to-date check. Now the version goes only into the served path,
+    `/assets/client2/<appV>/`. The hello page, the lazy chunk and the routes all work in the image.
+  - The Test deploy was skipped by choice: the skeleton doesn't show enough to be worth deploying.
+  - Node is pinned to 26 (LTS) in `mise.toml`, replacing an arbitrary Homebrew Node 25 (non-LTS,
+    end of life). jsdom has moved up to 31.x, the current line.
+- **Next natural step:** the owner's code-read and commit, then phase 2, continuing on
+  3.0.2.0-SNAPSHOT. Coverage is still to be decided.

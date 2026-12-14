@@ -1,0 +1,9 @@
+{
+  "name": "querki-client2-tests",
+  "private": true,
+  "description": "Node packages for the new client's tests only (jsdom). Not used by the production bundle. Install with `mise run client-npm` (from querki/), which uses the Node that mise.toml pins; node_modules is gitignored.",
+  "type": "module",
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

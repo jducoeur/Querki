@@ -18,6 +18,14 @@ GET     /u/:userName/:spaceId/      @controllers.ClientController.space(userName
 # This should also work without the slash, because that's an easy error to make:
 GET     /u/:userName/:spaceId       @controllers.ClientController.spaceNoSlash(userName, spaceId)
 
+# The new (Scala 3 / Calico) client, alongside the old one during the rewrite. It routes by path rather than #!, so
+# everything under a Space (or under /c2/) gets the same entry page. See planning/newclient/14-url-scheme-and-routing.md.
+GET     /u2/:userName/:spaceId/      @controllers.Client2Controller.spaceRoot(userName, spaceId)
+GET     /u2/:userName/:spaceId       @controllers.Client2Controller.spaceNoSlash(userName, spaceId)
+GET     /u2/:userName/:spaceId/*rest @controllers.Client2Controller.space(userName, spaceId, rest)
+GET     /c2/                         @controllers.Client2Controller.root(rest = "")
+GET     /c2/*rest                    @controllers.Client2Controller.root(rest)
+
 # The "raw" version of a page, mainly intended for crawlers that can't cope with the client:
 GET     /raw/:userName/:spaceId/:thingId @controllers.RawController.thing(userName, spaceId, thingId)
 

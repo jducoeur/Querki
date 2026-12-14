@@ -26,10 +26,10 @@ validate_version() {
     die "'$1' isn't a valid Querki version (epoch.major.minor.patch, optionally -SNAPSHOT)"
 }
 
-# Runs an sbt test alias with the full output in target/test-logs/<alias>.log, printing only a summary
-# (test counts and failures). Exits with sbt's status, so a failure can't be masked.
+# Runs an sbt test alias or task with the full output in target/test-logs/<name>.log (name defaults to the alias),
+# printing only a summary (test counts and failures). Exits with sbt's status, so a failure can't be masked.
 run_sbt_tests() {
-  local alias="$1" log="target/test-logs/$1.log" rc=0
+  local alias="$1" log="target/test-logs/${2:-$1}.log" rc=0
   mkdir -p target/test-logs
   info "Running sbt $alias (full log: $log)"
   sbt -batch "$alias" >"$log" 2>&1 || rc=$?

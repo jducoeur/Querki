@@ -1,0 +1,38 @@
+@(baseHref: String, mainScript: Option[String])
+
+@* The entry page of the new (Scala 3 / Calico) client. See controllers.Client2Controller. *@
+
+<!DOCTYPE html>
+
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @* Relative links in rendered content (e.g. "[A Thing](A-Thing)") resolve against the Space: *@
+    <base href="@baseHref">
+
+    <title>Querki</title>
+
+    <link rel="stylesheet" href="@routes.Assets.versioned("stylesheets/bootstrap.css")">
+    <link rel="stylesheet" href="@routes.Assets.versioned("stylesheets/bootstrap-theme.css")">
+    <link rel="stylesheet" href="@routes.Assets.versioned("stylesheets/main.css")">
+    <link rel="shortcut icon" href="@routes.Assets.versioned("images/Capital.png")">
+  </head>
+  <body>
+    <div id="app"></div>
+
+    @* The legacy globals (jQuery, Bootstrap 3's JS and the other old JS libraries), as plain scripts loaded before the
+       client. TODO: for now this borrows the old client's bundle of them, which goes away when the old client does;
+       each library gets re-evaluated as we reach the feature that needs it (13-implementation-plan.md, rule 8). *@
+    @findScript("querkiclient-jsdeps.min.js", "querkiclient-jsdeps.js")
+
+    @mainScript match {
+      case Some(script) => {
+        <script type="module" src="@routes.Assets.versioned(script)"></script>
+      }
+      case None => {
+        <p>The new client hasn't been built into this server.</p>
+      }
+    }
+  </body>
+</html>

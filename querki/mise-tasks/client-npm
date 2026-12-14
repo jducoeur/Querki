@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Install the new client's test-only npm packages (jsdom) exactly as package-lock.json says; --update re-resolves"
+#USAGE flag "--update" help="Re-resolve from package.json and rewrite package-lock.json (after changing package.json)"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+cd client2
+info "Using Node $(node --version)"
+if [[ "${usage_update:-false}" == "true" ]]; then
+  npm install
+else
+  npm ci
+fi

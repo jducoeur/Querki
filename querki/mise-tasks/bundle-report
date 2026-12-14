@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Link the new client and report its chunk sizes; fails if a lazily-loaded feature is loaded up front"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+sbt -batch querkiClient2/bundleReport

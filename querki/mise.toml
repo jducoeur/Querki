@@ -1,6 +1,8 @@
 [tools]
 java = "corretto-11"
 python = "latest"
+# For the new client's tests (Scala.js on Node, with jsdom from npm; see client2/package.json). An LTS line:
+node = "26"
 
 # Constants for the build / release / deploy tasks. Most tasks live as scripts in mise-tasks/,
 # sharing helpers from scripts/release-lib.sh. The version always comes from appV in build.sbt.

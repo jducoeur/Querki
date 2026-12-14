@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Run only the new client's tests (querkiClient2/test, on Node + jsdom); full log in target/test-logs/client-test.log"
+source "${MISE_PROJECT_ROOT}/scripts/release-lib.sh"
+
+[[ -d client2/node_modules/jsdom ]] || die "jsdom isn't installed for the new client's tests -- run 'mise run client-npm' first"
+run_sbt_tests querkiClient2/test client-test
